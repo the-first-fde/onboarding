@@ -14,6 +14,19 @@
 11. 단순화: Claude Agent SDK 단일 agent와 domain skills를 사용한다. LangChain은 RAG만, Cloudflare/LangGraph/OpenAI Agents SDK는 초기 제외다.
 12. 검증: EARS 조건별 정상·거부·중복·실패 복구를 확인한다. 목표 수치와 측정 결과, scaffold와 구현을 분리한다.
 
-SDD: Constitution → PRD → Feature → Plan → Implementation → Verification.
-1+1+1+1+1은 Feature·Spec·Conversation·Plan·Commit의 추적 단위이며 이번 변경은 재구성 기초 작업이다.
+## Development Principles
+위 1~12는 제품의 동작 원칙이고, 아래 D1~D10은 개발 방식의 원칙이다. 상세 절차는 `docs/development-workflow.md`와 `docs/issue-management.md`가 정한다.
+
+- D1. Spec Before Code: 승인된 Feature Spec과 Plan 없이 기능 코드를 쓰지 않는다. 모호한 요청은 명세로 먼저 바꾼다.
+- D2. Feature Isolation: 1 Feature + 1 File + 1 Conversation + 1 Plan + 1 Commit 단위로 작업하고 다른 Feature를 섞지 않는다.
+- D3. Evidence First: 업무 규칙·수치·정책은 원칙 1의 근거에 연결한다. 근거가 없으면 질문으로 남긴다.
+- D4. Deterministic First: 원칙 4를 개발에도 적용한다. 판정·상태 전이는 테스트 가능한 코드로 구현하고 LLM 판단에 맡기지 않는다.
+- D5. Human Authority: 구현 착수 승인, 최종 완료 승인, PR 머지는 사람이 한다. 에이전트는 자기 결과를 스스로 최종 승인하지 않는다.
+- D6. Privacy by Design: 원칙 3·6을 저장소에도 적용한다. 공개 저장소에 실제 HR 데이터·고객 자료·인증 정보를 기록하지 않는다.
+- D7. Traceable Execution: Feature ID로 Issue·Spec·Plan·Branch·Commit·PR을 서로 찾을 수 있게 한다.
+- D8. Verification Before Completion: 실행하지 않은 검증을 PASS로 적지 않는다. PASS / FAIL / NOT RUN / N/A를 구분한다.
+- D9. Recoverable by Default: Feature 단위 브랜치와 커밋으로 되돌릴 수 있게 하고, 이력 rewrite·force push를 하지 않는다.
+- D10. Customer Value First: PRD의 고객 문제와 연결되지 않는 기능·리팩터링은 하지 않는다.
+
+SDD 흐름: Constitution → PRD → Feature Spec → Plan → Human Approval → Implementation → Verification → Commit/PR → Human Acceptance.
 commit·push·PR 생성은 CLAUDE.md의 개발 순서를 따르고, 머지는 사람이 PR 리뷰 후 수행한다. 소프트웨어 의존성은 잠금 파일로 고정하고 추가 이유를 ADR에 남긴다.
