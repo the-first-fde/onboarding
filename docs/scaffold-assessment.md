@@ -14,7 +14,7 @@ F-001-AC-02 산출물이다. 저장소의 구성 요소마다 상태와 근거�
 |---|---|---|---|
 | FastAPI 앱, `GET /health` | 구현 | `apps/backend/hr_ops/api.py`, `tests/scaffold/test_startup.py` | health는 프로세스 생존만 나타낸다. DB 연결은 확인하지 않는다 |
 | HireConfirmedEvent 계약(`extra=forbid`) | 구현 | `contracts.py`, `tests/contracts/` | 실원천 adapter 없음(F-006) |
-| demo HR 인증 | 부분 구현 | `api.py` `hr_actor`, `tests/test_handoff.py` | 고정 demo 토큰 하나뿐. RBAC·tenant 격리 없음(F-022) |
+| demo 인증·RBAC·tenant 격리 | 부분 구현 | `auth.py`, `service.scoped_cases`, `tests/auth/` | 환경변수의 합성 principal(HR·LEADER·BUDDY)만. 실제 SSO·토큰 만료·역할별 응답 축소 없음(F-022 이후, F-047) |
 | case·ON-01~03·outbox·audit 트랜잭션 | 부분 구현 | `service.py` `confirm`, `tests/test_handoff.py` | ON-04~56 생성 없음(F-008). task 테이블 없음(F-003) |
 | DB worker(mock receipt) | 부분 구현 | `worker.py`, `tests/test_handoff.py`, `tests/scaffold/test_startup.py` | 단일 프로세스. lease·backoff·DLQ 없음(F-028). 실제 외부 실행 없음 |
 | SQLAlchemy 모델 | 구현 | `persistence.py` | 테이블 5개뿐(`handoff_event`, `onboarding_case`, `outbox`, `mock_receipt`, `audit_record`). 나머지는 `specs/contracts/domain-contracts.md` §4 순서로 추가 |

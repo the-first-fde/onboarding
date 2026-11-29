@@ -31,6 +31,13 @@ npm run dev -- --host 127.0.0.1
 #    확인: http://127.0.0.1:5173 응답, /api 요청은 8000으로 proxy된다
 ```
 화면에 로컬 demo 토큰을 입력한다. `.env` 파일은 자동으로 읽지 않는다.
+
+**demo 인증(F-022).** 실제 SSO가 아니라 환경변수에 적은 합성 principal이다.
+- `DEMO_HR_TOKEN`만 주면 `HR` 역할, `tenant-demo` tenant의 principal 하나로 동작한다.
+- 여러 역할·tenant를 시험하려면 `DEMO_PRINCIPALS`에 JSON 배열을 준다. 항목은 `token`·`subject_id`·`role`(`HR`·`LEADER`·`BUDDY`)·`tenant_id`다. 이 값이 있으면 `DEMO_HR_TOKEN`은 무시한다.
+- 형식이 틀리면 API가 시작되지 않는다.
+- HR은 자기 tenant의 case 전체를 본다. LEADER·BUDDY는 이벤트의 `leader_id`·`buddy_id`가 자기 `subject_id`인 case만 본다.
+- 승인과 worker tick은 HR만 할 수 있다. 권한 밖 case는 404로 응답한다.
 DB 기본값은 개발용 SQLite이며, PostgreSQL 검증을 대신하지 않는다.
 `/health`는 API 프로세스가 떠 있는지만 확인한다. DB 연결은 확인하지 않는다.
 

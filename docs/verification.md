@@ -99,3 +99,36 @@ G1~G2는 합성 데이터용 초기 수직 흐름만 구현했다. 56개 전체 
 - `/health`는 DB 연결을 확인하지 않는다.
 - `--loop` 실행 중 일시적인 DB 오류가 나도 worker가 exit 1로 끝난다. 재시도는 F-028에서 다룬다.
 - PostgreSQL에서 스키마가 없을 때 나는 `ProgrammingError` 경로는 아직 실행하지 않았다(NOT RUN).
+
+## F-022 인증·RBAC·tenant/case 격리 · 2026-11-29 KST
+| AC | 검사 | 예상 | 실제 | 결과 |
+|---|---|---|---|---|
+| F-022-AC-01 | `tests/auth/test_rbac_isolation.py` 격리·재전송 | 다른 tenant HR·배정 밖 LEADER는 404·빈 목록, 본문에 case id·candidate_id 없음. 배정 LEADER·BUDDY는 자기 case만. 다른 tenant 재전송·같은 candidate는 409, 5개 테이블 건수 불변 | 모두 일치 | PASS |
+| F-022-AC-01 | 같은 파일, 거부 경로 SQL 실행 수 | 인증 없음·틀린 토큰(승인·tick·조회), LEADER·BUDDY의 승인·tick은 403이고 SQL 0건 | 0건 | PASS |
+| F-022-AC-01 | 같은 파일, 설정 오류 | 빈 배열·잘못된 JSON·알 수 없는 역할·중복 토큰이면 시작 거부, 메시지에 토큰 없음 | 일치 | PASS |
+| F-022-AC-01 | 같은 파일, migration 0001→0002(SQLite) | 기존 행 `tenant-demo`·`HR`로 채움, candidate 유일 제약 유지, downgrade 후 재적용 성공 | 일치 | PASS |
+| F-022-AC-01 | migration 0002를 PostgreSQL에 적용 | 같은 결과 | 실행 안 함 | NOT RUN (Docker daemon 미기동) |
+| F-022-AC-02 | 같은 파일, 역할 자체 선언 | LEADER 토큰에 body `hr_approved`·`actor`, `X-Role: HR`, `?role=HR`를 붙여도 403/422, case 0건. 조회 범위도 바뀌지 않음 | 일치 | PASS |
+| F-022-AC-02 | 같은 파일, audit | `actor`=HR principal의 `subject_id`, `actor_role=HR`, 4개 테이블 `tenant_id`=토큰의 tenant | 일치 | PASS |
+| F-022-AC-03 | 이 표 | 예상/실제와 PASS/FAIL/NOT RUN 기록 | 기록 | PASS |
+| 전체 | `uv run pytest` | 전부 통과, 기존 테스트 무수정 | 156 passed, 경고 2건 | PASS |
+| 전체 | `npm run build`(`apps/frontend`) | 성공 | 성공 | PASS |
+| 독립 리뷰 | ecc:security-reviewer | CRITICAL 0 | CRITICAL 0, HIGH 2, MEDIUM·LOW는 테스트 보강·스타일. HIGH 2(migration 제약 유지 검증)와 테스트 공백은 반영했다. HIGH 1(candidate 전역 유일)은 Plan Q2로 수용하고 남은 문제로 둔다 | PASS |
+
+수동 재현 결과(uvicorn, scratchpad 임시 SQLite, `alembic upgrade head` 후, 합성 principal 4개).
+| 요청 | 예상 | 실제 |
+|---|---|---|
+| HR A 승인 | 200 | 200 |
+| HR B가 A case 단건 / 목록 | 404 / `[]` | 404 / `[]` |
+| HR B가 같은 payload 재전송 | 409, A case 비노출 | 409, 고정 문구 |
+| 배정 LEADER / 다른 LEADER 단건 | 200 / 404 | 200 / 404 |
+| LEADER 승인 + `X-Role: HR` + `?role=HR` | 403 | 403 |
+| LEADER tick / HR A tick | 403 / 200 | 403 / 200(`processed=1`) |
+| 토큰 없음 | 403 | 403 |
+| 잘못된 `DEMO_PRINCIPALS`로 앱 생성 | 실패, 토큰 비노출 | `ValueError: invalid DEMO_PRINCIPALS` |
+
+제한 사항:
+- 실제 SSO·토큰 만료는 없다. principal은 환경변수의 합성 값이다.
+- `candidate_id`·`employee_id`는 전역 유일이다. 다른 tenant가 같은 ID로 승인하면 409로 존재가 드러나고, 먼저 등록해 다른 tenant의 승인을 막을 수 있다. 합성 단일 조직 MVP에서는 수용한다(Q2). 다중 tenant 운영 전에 `(tenant_id, …)` 복합 유일로 바꾸는 계약 변경이 필요하다.
+- mock worker tick은 모든 tenant의 outbox를 처리한다(응답은 건수뿐). tenant별 처리는 F-028에서 검토한다.
+- 역할별 응답 필드 축소는 없다(F-047).

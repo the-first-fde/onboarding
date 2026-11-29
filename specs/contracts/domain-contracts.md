@@ -12,6 +12,8 @@
 | 업무 날짜(`*_on`) | 달력 날짜(`date`)다. Asia/Seoul 기준으로 해석한다(제품 제안값, 회사 규칙 근거 없음). 기한 계산은 날짜 단위로 한다 |
 | 격리 | case-scoped 레코드는 모두 `tenant_id`와 `case_id`를 가진다. 조회 전에 tenant·case·role 필터를 적용한다(원칙 6). `tenant_id` 컬럼은 F-022 migration에서 추가한다 |
 | actor | 승인·상태 변경의 actor는 서버 인증 계층이 정한다. 요청 body에 actor나 승인 여부 필드가 있으면 계약 위반(422)이다 |
+| principal | 서버가 토큰으로 정하는 `(subject_id, role, tenant_id)`다. 역할은 `HR`, `LEADER`, `BUDDY`다. body·query·다른 헤더의 역할 주장은 읽지 않는다(F-022) |
+| case 접근 | HR은 자기 tenant의 case 전체, LEADER·BUDDY는 `case_access`에 자기 행이 있는 case만 본다. `case_access`는 case 생성 트랜잭션에서 event의 `leader_id`·`buddy_id`로 만든다(제품 제안값, F-022 Q1) |
 | payload hash | `sha256(json.dumps(<Pydantic model>.model_dump(mode="json"), sort_keys=True).encode()).hexdigest()`이다. 기본 구분자와 `ensure_ascii=True`를 쓴다. 해시 대상은 검증을 통과한 모델이고 원본 요청 바이트가 아니다 |
 | 정책 버전 | 규칙을 적용해 생긴 레코드는 `policy_version`을 가진다. 정책은 `effective_from`, `recorded_at`, `version`으로 replay 시점을 구분한다(원칙 8) |
 | 트랜잭션 | 상태 변경, outbox 적재, audit 기록은 한 DB 트랜잭션이다(원칙 9) |
@@ -42,7 +44,7 @@
 | 필드 | 타입 | null | 의미 |
 |---|---|---|---|
 | id | uuid | N | 내부 PK |
-| tenant_id | id | N | F-022에서 추가 |
+| tenant_id | id | N | F-022(0002)에서 추가. 승인한 HR principal의 tenant |
 | candidate_id, employee_id | id | N | 각각 유일하다 |
 | event_id | uuid | N | 생성 근거 HireConfirmedEvent. 유일하다 |
 | status | enum | N | `ACTIVE`, `NEEDS_REVIEW` |
@@ -179,7 +181,8 @@
 - 현행 구현은 `pending → succeeded`만 있고 `case_id`가 유일하다(case당 action 하나). lease·backoff·DLQ와 유일성 키를 `idempotency_key`로 바꾸는 일은 F-028이 한다.
 
 ### 2.7 audit
-- 필수 필드: `id`, `tenant_id`, `case_id`, `actor`, `action`, `payload_hash`, `recorded_at`(timestamp)
+- 필수 필드: `id`, `tenant_id`, `case_id`, `actor`, `actor_role`, `action`, `payload_hash`, `recorded_at`(timestamp)
+- `tenant_id`·`actor_role`은 F-022(0002)에서 추가했다.
 - 선택 필드(해당할 때 반드시 채운다):
   - `from_status`, `to_status`, `policy_version`: 상태 전이(F-003-AC1)
   - `run_id`, `trace_id`: agent 실행(F-043-AC1)
@@ -206,7 +209,7 @@
 | revision | Feature | 내용 |
 |---|---|---|
 | 0001 | (legacy G1) | 현행 5개 테이블 |
-| 0002 | F-022 | `tenant_id`, actor·role |
+| 0002 | F-022 | `tenant_id`(기존 4개 테이블), `audit_record.actor_role`, `case_access` |
 | 0003 | F-028 | outbox 내구성 필드, `idempotency_key` |
 | 0004 | F-003 | `task_instance`, `onboarding_case.tasks` 이관 |
 | 0005 | F-002 | 데이터팩 적재 테이블 |
@@ -231,3 +234,4 @@
   - audit 선택 필드를 추가했다.
   - `tenant_id` migration 의존을 없앴다.
   - case 입력 위치, task 전이 문구, outbox 소문자 사유를 명시했다.
+- 2026-11-29: F-022 Plan 승인에 따라 principal·case 접근 규칙, `case_access`, `audit_record.actor_role`을 추가했다. 0002 내용을 구체화했다.
