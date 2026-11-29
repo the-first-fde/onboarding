@@ -5,7 +5,7 @@
 - Feature ID: F-027
 - GitHub Issue: #42
 - Feature Spec: ../features/F-027-data-classification-allowlist.md
-- Branch: feat/F-027-data-classification-allowlist
+- Branch: fix/F-027-dockerignore-policies (현재 수정 작업). 최초 구현은 feat/F-027-data-classification-allowlist(PR #98, 머지됨)
 
 ## Goal
 `policies/data-classification.json`을 런타임 정책으로 읽어 목적별 투영 경계(`project`)를 만들고, API 500 경로와 로그에서 금지 값·원문이 새지 않게 한다.
@@ -29,6 +29,7 @@ Codex(코드·테스트):
 - 수정 `apps/backend/hr_ops/api.py`
 - 수정 `apps/backend/Dockerfile`: `COPY policies policies` 한 줄만 추가한다(아래 판단 기록)
 - 신규 `tests/privacy/test_data_classification.py`(`tests/privacy/__init__.py`는 필요할 때만)
+- 수정 `.dockerignore`: `!policies/`, `!policies/**` 두 줄만 추가한다(Change Log 2026-11-29 수정 작업). 이번 수정 작업에서는 이 파일만 바꾼다
 
 수정 금지:
 - `policies/data-classification.json`(Claude 소유. 내용이 테스트와 맞지 않으면 Log에 적고 멈춘다)
@@ -111,6 +112,7 @@ marker는 `SENSITIVE-MARKER`, DB URL 형태 marker는 `postgresql://marker-user:
   - `load_policy`에서 필수 purpose 5개(`handoff_storage`, `api_case_view`, `log`, `search_index`, `model_context`)가 있는지 명시적으로 검사한다.
   - `project`가 최상위 키만 검사한다는 점을 계약 문서에 적었다(R3).
   - 테스트를 보강한다: `search_index`·`model_context`에 RESTRICTED 필드, 필수 purpose 누락, `fields` 값이 dict가 아닌 경우. 로그 검사 대상에 `buddy_id` 값도 넣는다.
+- 2026-11-29: 머지 뒤 결함 수정(사람 승인: 세션에서 "F-027 수정 PR" 선택, #42는 Done 유지). `.dockerignore`가 allowlist 방식이라 `policies/`가 빌드 컨텍스트에서 빠졌다. 그래서 `COPY policies policies`가 실패하고 api·migrate·worker 이미지가 빌드되지 않는다(`docker compose build api` FAIL, "/policies": not found). `.dockerignore`에 `!policies/`, `!policies/**` 두 줄을 추가한다. 임시 빌드 컨텍스트에서 이 두 줄로 빌드와 컨테이너 안 `load_policy(POLICY_PATH)` 성공을 확인했다. 브랜치는 `fix/F-027-dockerignore-policies`다. 코드·테스트·계약 변경은 없다.
 
 ## Implementation Log
 
@@ -130,3 +132,6 @@ marker는 `SENSITIVE-MARKER`, DB URL 형태 marker는 `postgresql://marker-user:
 - 변경 파일: `apps/backend/hr_ops/api.py`, `apps/backend/hr_ops/data_policy.py`, `tests/privacy/test_data_classification.py`, `tests/test_handoff.py`의 지정된 테스트, 이 Implementation Log.
 - TDD: `uv run pytest tests/privacy/test_data_classification.py tests/test_handoff.py::test_database_failure_rolls_back_entire_handoff -q --tb=no` 구현 전 FAIL (필수 purpose 누락 2건 및 case 조회 투영 1건; 20건 PASS).
 - 전체 검증: `uv run pytest` PASS (178건, 경고 2건). 기존 DB 실패 테스트의 고정 500 및 4개 테이블 롤백 검증 PASS. 프런트엔드 변경 없음; 이번 수정의 프런트엔드 빌드 NOT RUN.
+
+- 2026-11-29 머지 뒤 결함 수정: implemented. 변경 파일은 `.dockerignore`와 이 Implementation Log다. `.dockerignore`에 정책 디렉터리와 그 내용을 빌드 컨텍스트에 포함하는 두 줄을 추가했다.
+- 검증: `docker compose build api` PASS (`COPY policies policies` 성공); 빌드된 이미지에서 `load_policy(POLICY_PATH)` PASS; `uv run pytest` PASS (178건, 경고 2건). 수정 전 빌드 재현은 샌드박스의 Docker 설정 디렉터리 쓰기 거부로 NOT RUN이며, 결함 재현 결과는 위 Change Log에 기록되어 있다. 프런트엔드 변경이 없어 빌드 N/A. 남은 질문 없음.

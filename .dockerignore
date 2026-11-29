@@ -7,3 +7,5 @@
 !apps/backend/**
 !migrations/
 !migrations/**
+!policies/
+!policies/**
