@@ -29,6 +29,7 @@ worker는 pending을 잠그고 mock receipt와 성공 상태를 같은 트랜잭
 현재 worker는 단일 프로세스 단발/반복 실행이며 외부 side effect를 하지 않는다.
 
 ## 모델 확장 계획
+엔티티별 소유 Feature, 필수 필드, 상태 전이, 오류, Alembic revision 순서는 [contracts/domain-contracts.md](contracts/domain-contracts.md)가 기준이다(F-020).
 candidate / employee / hr_case / workflow_template / task_template / task_instance /
 source_event / evidence_record / task_evidence_link / agent_finding / action_proposal /
 approval / execution_log / workflow_run / knowledge_document / audit_log.
