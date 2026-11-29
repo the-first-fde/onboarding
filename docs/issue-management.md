@@ -159,6 +159,13 @@ gh api graphql   # Sub-issue, Blocked by, Organization Issue Field
 - 제목에 Feature ID를 넣는다: `[FEAT-NNN] ...`.
 - 본문은 `.github/pull_request_template.md` 형식으로 쓰고 구현 내용, 변경 범위, 테스트 결과, AC 충족 여부, NOT RUN 항목을 적는다.
 - Issue는 `Refs #N` 또는 `Related to #N`으로 연결한다. `Closes`·`Fixes`·`Resolves`는 쓰지 않는다(최종 승인 전 자동 종료 방지).
+- PR을 만들 때 메타데이터를 함께 지정한다. 값은 연결된 Issue에서 가져온다.
+  - Assignee: PR 작성자(`--assignee @me`)
+  - Labels: 연결된 Issue의 label과 같게 지정한다. `status:blocked`는 옮기지 않는다
+  - Milestone: 연결된 Issue의 Milestone
+  - Project: PR은 Project에 추가하지 않는다. Issue가 Project의 추적 단위이며, PR 카드를 따로 두면 Status가 중복된다
+  - Reviewer: 작성자 외 리뷰어가 있을 때만 지정한다
+  - Issue에 Milestone·label이 없으면 PR에서 비워 두고 본문 "남은 문제"에 적는다
 - 리뷰를 요청하기 전에 자체 검증을 끝낸다. PR 연결이나 머지만으로 Issue를 완료 처리하지 않는다.
 - PR이 여러 개 필요한 Issue는 관련 작업 전체를 검증한 뒤 Done을 요청한다.
 
