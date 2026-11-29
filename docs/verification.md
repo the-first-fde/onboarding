@@ -52,3 +52,20 @@ G1~G2는 합성 데이터용 초기 수직 흐름만 구현했다. 56개 전체 
 | F-019-AC4 | 거부: 미승인 항목 확정 표기 | 사람 승인 근거 없는 항목은 `미승인` | 목표 수치·업무 규칙·P0 범위·제외 범위 `미승인`, 실행 순서 `승인`(세션 결정), 검토자 `확정`(Q2) | PASS |
 | - | `uv run pytest` | 코드 변경 없음 | 해당 없음 | N/A |
 | - | 독립 리뷰(별도 컨텍스트 문서 일관성) | CRITICAL/HIGH 0 | CRITICAL/HIGH 0, MEDIUM 2·LOW 3 모두 반영 | PASS |
+
+## F-020 도메인 계약·HireConfirmedEvent 경계 · 2026-11-29 KST
+운영 코드·migration 변경 없음. 계약 문서와 계약 테스트(`tests/contracts/`)만 추가했다.
+| AC | 케이스 | 예상 | 실제 | 결과 |
+|---|---|---|---|---|
+| F-020-AC-01 | 6개 엔티티 소유·스키마·오류·시간 | 누락 0 | `specs/contracts/domain-contracts.md` §1·§2에 case/task/evidence/proposal/approval/outbox(+audit) 기재, 독립 리뷰 지적 반영 | PASS |
+| F-020-AC-02 | drift·allowlist | schema 파일 = 모델, 16필드 | 일치 | PASS |
+| F-020-AC-02 | 거부: 금지 필드 7종·미지원 버전·날짜 역전 | 422, 무반사, 저장 0 | 일치 | PASS |
+| F-020-AC-02 | 중복: 동일 payload·키 순서만 다른 payload | 같은 case, event·outbox·audit 각 1 | 일치 | PASS |
+| F-020-AC-02 | 중복: 같은 event_id 다른 payload, 같은 candidate 다른 event_id | 409, 기존 데이터 불변 | 일치 | PASS |
+| F-020-AC-02 | 경계: 서버 actor·hash 규칙 | `demo-hr`, 문서 규칙 hash | 일치 | PASS |
+| F-020-AC-03 | Alembic head | 1개 | 1개(0001) | PASS |
+| - | `uv run pytest` | 전체 통과 | 145 passed, 경고 2(Starlette·Alembic deprecation) | PASS |
+| - | PostgreSQL 경로(Compose) | - | Docker 미기동 | NOT RUN |
+| - | `npm run build` | 프론트엔드 변경 없음 | - | N/A |
+| - | 독립 리뷰(별도 컨텍스트) | CRITICAL 0 | CRITICAL 0, HIGH 1·MEDIUM 5·LOW 3 모두 문서·테스트에 반영 | PASS |
+계약의 대부분(task·evidence·proposal·approval·outbox 내구성)은 계약만 있고 구현은 소유 Feature 몫이다. 이 표는 그 구현을 검증한 결과가 아니다.

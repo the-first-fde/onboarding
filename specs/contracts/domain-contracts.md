@@ -51,7 +51,8 @@
 - 상태 전이: `ACTIVE ↔ NEEDS_REVIEW`. 취소·입사일 변경은 F-035(Post-MVP)의 확장점이다.
 - 유일성: candidate당 온보딩 case는 하나다. 같은 candidate에 다른 `event_id`가 오면 409다.
 - case는 HireConfirmedEvent 소비로만 생긴다. 최종합격 이벤트로는 만들지 않는다(원칙 2).
-- 현행 `onboarding_case.tasks` JSON은 임시 구조다. F-003이 `task_instance`로 옮긴다.
+- 업무 생성·기한 계산에 필요한 입력(`start_on`, `team_id`, `employment_type` 등)은 case에 복제하지 않는다. `event_id`로 `handoff_event.payload`에서 읽는다.
+- 현행 `onboarding_case.tasks` JSON은 임시 구조다. F-003이 `task_instance`로 옮긴다. 현행 코드는 근거 확인 없이 `due_on = confirmed_on + 2일`을 채운다. 이 값은 legacy 계약(ON-01~03)의 임시값이므로 §2.2 규칙에 맞춰 F-003·F-009가 재검토한다.
 
 ### 2.2 task
 | 필드 | 타입 | null | 의미 |
@@ -68,7 +69,7 @@
 - 상태: `PENDING`, `IN_PROGRESS`, `EVIDENCE_FOUND`, `COMPLETED`, `NEEDS_REVIEW`, `BLOCKED`
 - 허용 전이:
   - `PENDING → IN_PROGRESS → EVIDENCE_FOUND → COMPLETED`
-  - 어느 상태에서든 `NEEDS_REVIEW` 또는 `BLOCKED`로 갈 수 있다.
+  - `COMPLETED`를 뺀 모든 상태에서 `NEEDS_REVIEW` 또는 `BLOCKED`로 갈 수 있다.
   - `NEEDS_REVIEW`나 `BLOCKED`에서는 사람 actor만 이전 상태로 되돌린다.
   - `COMPLETED`에서는 `NEEDS_REVIEW`로만 갈 수 있다(증거 정정, F-040).
 - `OVERDUE`는 저장하지 않는다. `due_on`과 조회 기준일로 계산하는 파생 속성이다.
@@ -107,7 +108,7 @@
 | created_at | timestamp | N | |
 
 - LLM(F-011)은 proposal만 만든다. 상태·실행·승인은 Python이 통제한다(원칙 4).
-- payload를 바꾸면 새 proposal이 생기고 이전 proposal은 `SUPERSEDED`가 된다.
+- payload를 바꾸면 새 proposal이 생기고 이전 proposal은 `SUPERSEDED`가 된다. 같은 트랜잭션에서 이전 proposal에 걸린 `PENDING`·`APPROVED` approval을 `REVOKED`로 바꾼다(원칙 5).
 
 ### 2.5 approval
 두 종류를 분리한다. HR 도메인 승인은 사람이 사실을 확정하는 일이다. 실행 승인은 시스템 동작을 허가하는 일이다(F-006-AC2).
@@ -139,12 +140,20 @@
 - 허용 전이:
   - `PENDING → APPROVED | REJECTED | EXPIRED`
   - `APPROVED → CONSUMED | EXPIRED | REVOKED`
-- worker는 실행 직전에 다음을 다시 확인한다. 실패하면 외부 호출 없이 거부하고 audit에 남긴다(F-012-AC2).
-  - status가 `APPROVED`이다.
-  - 현재 시각이 `expires_at` 이전이다.
-  - `payload_hash`가 실행할 payload의 hash와 같다.
-  - case와 scope가 실행 내용과 일치한다.
-- 승인 1건은 실행 1회에만 쓴다(`CONSUMED`). 재사용하면 409다.
+- 소비 시점은 실행 요청(outbox 적재)이다. 외부 호출 시점이 아니다.
+  - 실행 요청은 다음을 모두 확인한다. 하나라도 실패하면 outbox를 만들지 않고 거부하며 audit에 남긴다(F-012-AC2).
+    - status가 `APPROVED`이다.
+    - 현재 시각이 `expires_at` 이전이다.
+    - `payload_hash`가 실행할 payload의 hash와 같다.
+    - case와 scope가 실행 내용과 일치한다.
+    - 요청 actor가 승인 actor와 같다.
+  - 통과하면 같은 트랜잭션에서 approval을 `CONSUMED`로 바꾸고 `approval_id`를 가진 outbox를 만든다.
+- 승인 1건은 outbox 1건에만 쓴다. 이미 `CONSUMED`된 승인으로 다시 요청하면 409다.
+- worker의 재시도는 승인을 다시 소비하지 않는다. worker는 외부 호출 전에 두 가지만 다시 확인한다. 실패하면 호출 없이 `dead`로 보내고 audit에 남긴다.
+  - outbox의 `approval_id`가 가리키는 approval이 `CONSUMED`이다. 소비 후 `REVOKED`로 바뀐 approval은 실행하지 않는다.
+  - 그 approval의 `payload_hash`가 outbox payload의 hash와 같다.
+  - 만료는 소비 시점에 이미 확인했으므로 재시도 때는 보지 않는다. 그래서 대기·재시도가 길어져도 정상 건이 거부되지 않는다.
+- 허용 전이 보충: `CONSUMED → REVOKED`는 사람이 실행을 취소할 때만 쓴다. 이미 `succeeded`인 outbox는 되돌리지 않는다.
 - 현행 `POST /api/hire-confirmations`는 HR 승인과 소비를 한 요청에서 처리하는 G1 임시 구조다. F-006이 `hire_confirmation`을 분리한다.
 
 ### 2.6 outbox
@@ -153,7 +162,7 @@
 | id | uuid | N | |
 | tenant_id, case_id | | N | |
 | action_type | enum | N | |
-| idempotency_key | string | N | `<case_id>:<action_type>`. 유일하다. 수신처에도 그대로 전달한다 |
+| idempotency_key | string | N | 승인이 있는 action은 `<case_id>:<action_type>:<approval_id>`, 승인이 없는 시스템 action(F-007 초기 준비 요청)은 `<case_id>:<action_type>`이다. 유일하다. 수신처에도 그대로 전달한다 |
 | approval_id | uuid | Y | 실행 승인이 필요한 action이면 필수 |
 | status | enum | N | `pending`, `processing`, `succeeded`, `failed`, `dead` |
 | attempts | int | N | |
@@ -166,10 +175,15 @@
   - `failed → dead`(재시도 한도 초과)
   - `lease_until`이 지난 `processing`은 다시 가져갈 수 있다.
 - 전달은 최소 1회(at-least-once)이고 중복은 수신처 idempotency로 막는다. mock receipt는 outbox당 하나다(`mock_receipt.outbox_id` PK).
+- outbox status만 소문자다. 현행 코드와 0001 데이터의 값을 그대로 유지하기 위해서다. 대문자로 바꾸려면 F-028 migration에서 데이터까지 함께 옮겨야 한다.
 - 현행 구현은 `pending → succeeded`만 있고 `case_id`가 유일하다(case당 action 하나). lease·backoff·DLQ와 유일성 키를 `idempotency_key`로 바꾸는 일은 F-028이 한다.
 
 ### 2.7 audit
 - 필수 필드: `id`, `tenant_id`, `case_id`, `actor`, `action`, `payload_hash`, `recorded_at`(timestamp)
+- 선택 필드(해당할 때 반드시 채운다):
+  - `from_status`, `to_status`, `policy_version`: 상태 전이(F-003-AC1)
+  - `run_id`, `trace_id`: agent 실행(F-043-AC1)
+  - `target_type`, `target_id`: 대상 엔티티(task·approval·outbox 등)
 - 상태 변경과 같은 트랜잭션에 기록한다. 거부된 입력의 원문·값은 기록하지 않는다(F-027-AC2, F-043-AC2).
 - 현행 `audit_record.recorded_at`은 문자열 컬럼이고 `action`이 없다. 보강은 F-043이 한다.
 
@@ -200,9 +214,20 @@
 | 0007 | F-006 | `hire_confirmation` |
 | 0008 | F-012 | `action_proposal`, `approval` |
 
+- `tenant_id`는 revision 순서에 의존하지 않게 한다.
+  - 새 테이블을 만드는 migration(0003 이후)은 자기 테이블에 `tenant_id`(String(80), NOT NULL)를 직접 정의한다.
+  - 0002(F-022)는 0001의 기존 테이블에만 `tenant_id`를 추가하고 합성 기본값으로 채운다.
+  - 그래서 F-002·F-003은 F-022보다 먼저 머지되어도 된다.
 - 배정 순서와 다르게 머지될 수 있다. 그때는 늦게 머지하는 PR이 머지 전에 `down_revision`을 현재 head로 고친다. 번호는 파일명 접두어일 뿐 적용 순서를 보장하지 않는다.
 - head는 항상 1개다. `tests/contracts/test_migration_heads.py`가 이를 검사한다.
 - 표에 없는 Feature가 migration을 만들어야 하면 0009부터 쓰고 이 표에 추가한다.
 
 ## Change Log
 - 2026-11-29: v1 작성(F-020).
+- 2026-11-29: 독립 리뷰를 반영했다.
+  - approval 소비 시점을 실행 요청(outbox 적재)으로 정했다. 요청 actor 확인을 추가하고, worker 재시도 규칙을 정했다.
+  - proposal이 SUPERSEDED되면 연결된 approval을 REVOKED로 바꾸게 했다.
+  - outbox `idempotency_key`에 `approval_id`를 넣었다.
+  - audit 선택 필드를 추가했다.
+  - `tenant_id` migration 의존을 없앴다.
+  - case 입력 위치, task 전이 문구, outbox 소문자 사유를 명시했다.

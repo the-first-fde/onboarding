@@ -58,7 +58,12 @@ Codex(테스트만):
 | F-020-AC-02 | 중복: 동일 payload | 같은 요청 2회 | 같은 case id, `Outbox` 1건 | integration |
 | F-020-AC-02 | 중복: 동일 키 다른 payload | `event_id`는 같고 `team_id`가 다름 | 409, 저장된 `HandoffEvent.payload`와 `payload_hash` 불변 | integration |
 | F-020-AC-02 | 경계: actor·hash | 정상 요청 | `AuditRecord.actor == "demo-hr"`. `payload_hash == sha256(json.dumps(HireConfirmedEvent(**fixture).model_dump(mode="json"), sort_keys=True).encode()).hexdigest()` | integration |
+| F-020-AC-02 | 중복: 키 순서 | fixture를 키 역순으로 직렬화한 raw JSON(`content=`, `Content-Type: application/json`)을 두 번째 요청으로 전송 | 200, 같은 case id, `HandoffEvent`·`Outbox`·`AuditRecord` 각 1건 | integration |
+| F-020-AC-02 | 중복: 같은 candidate 다른 event | `event_id`만 새 UUID | 409, `OnboardingCase` 1건 | integration |
+| F-020-AC-02 | 거부: 날짜 역전 | `start_on`이 `confirmed_on`보다 이전 | 422, 저장 0건 | integration |
 | F-020-AC-03 | migration | `migrations/versions/` | head 1개 | unit |
+
+동일 payload 재수신 케이스는 `Outbox` 외에 `HandoffEvent`·`AuditRecord`도 각 1건인지 단언한다.
 
 ## Failure and Recovery
 - 테스트만 추가하므로 revert하면 끝난다. 계약과 구현이 어긋나면 운영 코드를 고치지 않고 소유 Feature의 Issue로 넘긴다.
@@ -74,5 +79,17 @@ Codex(테스트만):
 - 승인자 / 시각 / 조건: Product Owner / 2026-11-29 KST / 세션 Plan 승인. 조건 없음. Q1~Q3은 제품 제안값과 후속 Feature 소관으로 둔다.
 
 ## Change Log
+- 2026-11-29: 독립 리뷰(CRITICAL 0, HIGH 1, MEDIUM 5, LOW 3)를 반영했다.
+  - 계약 문서: approval 소비 시점, actor 확인, proposal 교체 시 승인 무효화, outbox 키, audit 선택 필드, tenant_id migration 의존을 보강했다.
+  - Test Plan: 키 순서, 같은 candidate·다른 event, 날짜 역전 케이스를 추가하고 재수신 건수 단언을 강화했다.
+  - 테스트 케이스를 추가하는 것일 뿐 범위·데이터 계약·아키텍처 변경은 없다. 계약 문서 보강은 승인된 AC-01 범위 안이다.
 
 ## Implementation Log
+- 2026-11-29 Codex: AC2 계약 테스트와 AC3 단일 migration head 테스트를 추가했다.
+- 변경 파일: `tests/contracts/test_hire_confirmed_event_contract.py`, `tests/contracts/test_migration_heads.py`, 이 Plan의 Implementation Log.
+- `uv run pytest tests/contracts -q`: PASS (14 passed, 경고 2건).
+- `uv run pytest`: PASS (142 passed, 경고 2건: Starlette TestClient 및 Alembic 설정 deprecation).
+- `npm run build` (`apps/frontend`): N/A — 프론트엔드 변경 없음.
+- 남은 질문: 없음. 문서 독립 리뷰와 `docs/verification.md` 기록은 Plan의 Claude 담당 단계로 남는다.
+- 2026-11-29 Codex 추가: 키 순서 변경 재수신, 같은 candidate의 다른 event, 날짜 역전 테스트와 동일 payload 재수신 건수 단언을 반영했다. 변경 파일: `tests/contracts/test_hire_confirmed_event_contract.py`, 이 Implementation Log.
+- `uv run pytest`: PASS (145 passed, 경고 2건: Starlette TestClient 및 Alembic 설정 deprecation). 남은 질문 없음.
