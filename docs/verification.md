@@ -218,3 +218,28 @@ SQLite 테스트와 smoke 1회 왕복은 PostgreSQL 동시성 검증(F-028)을 �
 
 - 첫 smoke에서 S3·S4·S7이 FAIL이었다. 원인은 smoke가 `up --build api`로 api·migrate만 다시 빌드하고 worker는 `--no-deps`로 기존 이미지(변경 전 코드)를 쓰기 때문이었다. `docker compose build worker` 후 8/8 PASS. CI는 새 러너에서 이미지를 새로 빌드하므로 영향이 없다. smoke 스크립트 수정은 범위 밖이라 Issue 후보로 남긴다.
 - worker 상태 전이 audit, approval 재확인, 실제 adapter, 다중 프로세스 부하 검증은 하지 않았다(F-043·F-012·F-045·F-055).
+
+## F-003 공통 Task Engine · 2026-11-29 KST
+| AC | 케이스(합성 fixture) | 예상 | 실제 | 결과 |
+|---|---|---|---|---|
+| F-003-AC-01 | 전이 행렬: hold_from 7가지 값 × from 6 × to 6 × {사람, 시스템}. 기대값은 계약 표에서 도출한 리터럴 집합 | `is_allowed`가 표와 일치 | 일치 | PASS |
+| F-003-AC-01 | API 정상: PENDING→IN_PROGRESS→NEEDS_REVIEW→IN_PROGRESS | 200, 전이당 audit 1건(from·to·`policy_version`·actor `hr`·role HR) | audit 3건, 필드 일치 | PASS |
+| F-003-AC-01 | API 거부: 사람의 EVIDENCE_FOUND·COMPLETED, 잘못된 from, LEADER·BUDDY, 타 tenant HR, body `actor` | 409 / 409 / 403 / 404 / 422, 거부 직후 상태 불변 | 일치 | PASS |
+| F-003-AC-01 | audit INSERT 실패 주입 | 500, 상태 롤백, audit 추가 0 | 일치 | PASS |
+| F-003-AC-01 | 같은 전이 재전송 / 다른 to | 200·audit 추가 없음 / 409 | 일치 | PASS |
+| F-003-AC-01 | 시스템 전이 IN_PROGRESS→EVIDENCE_FOUND→COMPLETED, `completed_at` 누락 | 누락 시 거부, 있으면 성공. audit hash가 `TaskTransitionRecord` §1 규칙과 일치 | 일치 | PASS |
+| F-003-AC-02 | 생성 규칙: APPLIES+기한 null / UNKNOWN / NOT_APPLICABLE / APPLIES+기한 | NEEDS_REVIEW(DUE_RULE_UNKNOWN) / NEEDS_REVIEW(CONDITION_UNKNOWN) / 미생성 / PENDING | 일치 | PASS |
+| F-003-AC-02 | `create_tasks` 반복·같은 HireConfirmedEvent 재전송·입력 중복·유일 키 직접 INSERT | 같은 task 반환(중복 0), ValueError, IntegrityError | 일치 | PASS |
+| F-003-AC-02 | 기한 null task의 보류 밖 전이(NEEDS_REVIEW·BLOCKED → PENDING) | 409, 상태 불변 | 일치 | PASS |
+| F-003-AC-02 | 보류 상태 연쇄(IN_PROGRESS→NEEDS_REVIEW→BLOCKED→NEEDS_REVIEW→IN_PROGRESS) | 원래 복귀 대상 유지 | 일치(리뷰 지적 반영 후) | PASS |
+| F-003-AC-02 | migration(SQLite): 0003 JSON tasks(기한 있음·null, task 0개 case) → head → `alembic check` → 0003 → head | 값 보존, 왕복 성공, ORM 일치 | 일치 | PASS |
+| F-003-AC-02 | migration(PostgreSQL 16, 임시 컨테이너): 같은 순서 | 값 보존, `alembic check` 차이 없음, 왕복 성공 | 일치 | PASS |
+| F-003-AC-03 | `uv run pytest -q` | 전체 통과 | 215 passed, 1 skipped(F-028 PostgreSQL 잠금, env 없음), 경고 2(기존 deprecation) | PASS |
+| F-003-AC-03 | compose smoke S1~S8(`--require-docker`, api·worker 이미지 재빌드 후) | 8/8 PASS | 8/8 PASS | PASS |
+| - | `npm run build`(`main.tsx` 기한 null 표시) | 빌드 성공 | 성공 | PASS |
+| - | 브라우저에서 "미정(검토 필요)" 표시 확인 | 표시 | 실행 안 함 | NOT RUN |
+
+- 사람 결정 D1에 따라 새 case의 ON-01~03은 `due_on=null`·`NEEDS_REVIEW(DUE_RULE_UNKNOWN)`로 만든다. migration으로 옮긴 legacy 행의 `+2일` 기한은 보존한다(Spec Q3).
+- 시스템 전용 COMPLETED 경로에는 evidence 확인이 없다. 아직 호출하는 코드가 없고 F-010에서 확인을 추가한다(Plan R3).
+- 반영하지 않은 독립 리뷰 지적(M1, L1~L3)은 Plan Change Log에 적었다.
+

@@ -31,7 +31,14 @@
     "execution_status": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
     "adapter_mode": {"tier": "ALLOWED", "retention": "NOT_STORED", "deletion": "NOT_STORED"},
     "status": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
-    "processed": {"tier": "ALLOWED", "retention": "NOT_STORED", "deletion": "NOT_STORED"}
+    "processed": {"tier": "ALLOWED", "retention": "NOT_STORED", "deletion": "NOT_STORED"},
+    "task_id": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "template_id": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "policy_version": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "due_on": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "review_reason": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "from_status": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "to_status": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"}
   },
   "forbidden": [
     "salary", "offer_amount", "compensation",
@@ -50,6 +57,7 @@
       "probation_months", "experienced", "laptop_required", "source_refs"
     ],
     "api_case_view": ["id", "candidate_id", "employee_id", "tasks", "execution_status", "adapter_mode"],
+    "api_task_view": ["id", "task_id", "status", "due_on", "review_reason", "policy_version"],
     "log": ["event_id", "case_id", "processed", "status"],
     "search_index": ["case_id", "team_id", "confirmed_on", "start_on", "employment_type", "work_mode", "source_refs"],
     "model_context": [

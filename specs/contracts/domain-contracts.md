@@ -76,6 +76,8 @@
   - `COMPLETED`에서는 `NEEDS_REVIEW`로만 갈 수 있다(증거 정정, F-040).
 - `OVERDUE`는 저장하지 않는다. `due_on`과 조회 기준일로 계산하는 파생 속성이다.
 - 유일성: `(case_id, template_id, policy_version)`
+- 보조 필드(F-003 추가): `review_reason`(`DUE_RULE_UNKNOWN`, `CONDITION_UNKNOWN`, `MANUAL`, null 허용)은 `NEEDS_REVIEW`·`BLOCKED`의 사유다. `hold_from_status`(null 허용)는 그 상태에 들어가기 직전 상태이고 사람 복귀의 대상이다. 복귀 대상이 없으면 `PENDING`이다.
+- `IN_PROGRESS → EVIDENCE_FOUND`와 `EVIDENCE_FOUND → COMPLETED`는 시스템 actor만 한다. 사람은 `NEEDS_REVIEW`·`BLOCKED`에서 `hold_from_status`로만 되돌린다. 이 복귀에는 `EVIDENCE_FOUND`도 포함된다(이미 확인된 증거 상태로의 복귀다). 단 `COMPLETED`로는 되돌릴 수 없다(원칙 7). `due_on`이 null이면 `NEEDS_REVIEW`·`BLOCKED` 밖으로 나가지 못한다.
 - 전이마다 actor, 이전·이후 상태, `policy_version`을 audit에 남긴다(F-003-AC1). 체크 표시만으로는 `COMPLETED`가 되지 않는다(원칙 7).
 
 ### 2.3 evidence
@@ -240,3 +242,4 @@
 - 2026-11-29: F-022 Plan 승인에 따라 principal·case 접근 규칙, `case_access`, `audit_record.actor_role`을 추가했다. 0002 내용을 구체화했다.
 - 2026-11-29: F-027 Plan 승인에 따라 데이터 분류 계약(`data-classification.md`) 참조를 §3에 추가했다.
 - 2026-11-29: F-028 Plan 승인에 따라 outbox `last_error`, `mock_receipt.idempotency_key`, fencing 규칙을 추가했다. `action`→`action_type`, `case_id` 유일 제거를 반영했다.
+- 2026-11-29: F-003 Plan 승인에 따라 task 보조 필드(`review_reason`, `hold_from_status`)와 사람·시스템 전이 구분을 추가했다. 0004에서 `onboarding_case.tasks` JSON을 `task_instance`로 옮기고 컬럼을 제거한다. `audit_record`에 선택 필드 `from_status`·`to_status`·`policy_version`·`target_type`·`target_id`를 추가한다.

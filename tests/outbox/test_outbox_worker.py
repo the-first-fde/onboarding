@@ -30,7 +30,7 @@ def factory(tmp_path):
         session.add(HandoffEvent(id='event', tenant_id='tenant', payload_hash='hash', payload={}))
         session.flush()
         session.add(OnboardingCase(id='case', tenant_id='tenant', candidate_id='candidate',
-                                   employee_id='employee', event_id='event', tasks=[]))
+                                   employee_id='employee', event_id='event'))
         session.flush()
         session.add(Outbox(id='outbox', tenant_id='tenant', case_id='case', action_type='mock',
                            idempotency_key='case:mock', created_at=T0))
@@ -266,16 +266,16 @@ def test_F_028_AC_02_migration_backfill_roundtrip_and_metadata(tmp_path, named_u
         conn.execute("INSERT INTO outbox VALUES ('o', 'c', 'action', 'succeeded', 'tenant-demo')")
         conn.execute("INSERT INTO mock_receipt VALUES ('o', 'mock-recorded-no-external-write')")
     for _ in range(2):
-        migrate('upgrade', 'head')
+        migrate('upgrade', '0003')
         with sqlite3.connect(db) as conn:
             assert conn.execute('SELECT version_num FROM alembic_version').fetchone() == ('0003',)
             assert conn.execute('SELECT action_type, idempotency_key, attempts, approval_id, created_at FROM outbox').fetchone()[:4] == ('action', 'c:action', 0, None)
             assert conn.execute('SELECT created_at FROM outbox').fetchone()[0] is not None
             assert conn.execute('SELECT idempotency_key FROM mock_receipt').fetchone() == ('c:action',)
-        migrate('check')
         migrate('downgrade', '0002')
         with sqlite3.connect(db) as conn:
             assert conn.execute('SELECT action, status FROM outbox').fetchone() == ('action', 'succeeded')
             assert {row[1] for row in conn.execute('PRAGMA table_info(outbox)')} == {'id', 'case_id', 'action', 'status', 'tenant_id'}
             assert {row[1] for row in conn.execute('PRAGMA table_info(mock_receipt)')} == {'outbox_id', 'result'}
     migrate('upgrade', 'head')
+    migrate('check')

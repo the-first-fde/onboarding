@@ -1,12 +1,15 @@
 import hashlib
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from .contracts import HireConfirmedEvent
-from .persistence import HandoffEvent, OnboardingCase, Outbox, AuditRecord, CaseAccess
+from .persistence import HandoffEvent, OnboardingCase, Outbox, AuditRecord, CaseAccess, TaskInstance
 from .auth import Principal, Role
+from .tasks import TaskSpec, Applicability, create_tasks, task_view
+
+POLICY_VERSION = "g1-provisional"
 
 class Conflict(Exception):
     pass
@@ -28,14 +31,13 @@ def confirm(factory, event: HireConfirmedEvent, principal: Principal) -> dict:
             if existing:
                 raise Conflict("candidate already has onboarding; review required")
             case_id = str(uuid4())
-            due = (event.confirmed_on + timedelta(days=2)).isoformat()
             session.add(HandoffEvent(tenant_id=principal.tenant_id, id=event_id, payload_hash=digest, payload=payload))
             session.flush()
             case = OnboardingCase(tenant_id=principal.tenant_id, id=case_id, candidate_id=event.candidate_id,
-                employee_id=event.employee_id, event_id=event_id,
-                tasks=[{"id": f"ON-{i:02}", "status": "PENDING", "due_on": due} for i in range(1, 4)])
+                employee_id=event.employee_id, event_id=event_id)
             session.add(case)
             session.flush()
+            create_tasks(session, tenant_id=principal.tenant_id, case_id=case_id, specs=[TaskSpec(f"ON-{i:02}", POLICY_VERSION, Applicability.APPLIES, None) for i in range(1, 4)], now=datetime.now(timezone.utc))
             action_type = "mock-preparation-request"
             session.add(Outbox(tenant_id=principal.tenant_id, id=str(uuid4()), case_id=case_id,
                 action_type=action_type, idempotency_key=f"{case_id}:{action_type}", created_at=datetime.now(timezone.utc)))
@@ -58,7 +60,7 @@ def confirm(factory, event: HireConfirmedEvent, principal: Principal) -> dict:
 def view(session, case: OnboardingCase) -> dict:
     outbox = session.scalar(select(Outbox).where(Outbox.case_id == case.id))
     return {"id": case.id, "candidate_id": case.candidate_id, "employee_id": case.employee_id,
-        "tasks": case.tasks, "execution_status": outbox.status if outbox else "pending",
+        "tasks": [task_view(t) for t in session.scalars(select(TaskInstance).where(TaskInstance.tenant_id == case.tenant_id, TaskInstance.case_id == case.id).order_by(TaskInstance.template_id))], "execution_status": outbox.status if outbox else "pending",
         "adapter_mode": "mock"}
 
 def scoped_cases(principal: Principal):

@@ -6,7 +6,7 @@ Feature ID는 GitHub Issue 기준(`[FEAT-NNN]` = `F-NNN`)이다. `legacy` 열은
 |---|---|---|---|---|---|---|
 | F-001 | #34 | LF-018 | Constitution/N-01~03 | `apps/`, `compose.yaml`, `docs/scaffold-assessment.md` | tests/scaffold/, CI verify | 완료(#34 Done), Compose NOT RUN |
 | F-002 | #37 | 없음 | - | - | - | 미착수 |
-| F-003 | #43 | LF-004 | DP-03/04/05 | - | - | 미착수 |
+| F-003 | #43 | LF-004 | DP-03/04/05 | `hr_ops/tasks.py`, migration 0004, `POST /api/cases/{id}/tasks/{task_id}/transitions` | tests/tasks/ | 구현(검토 대기): 허용 전이·audit 트랜잭션·NEEDS_REVIEW·중복 0. 기한 계산은 F-009 |
 | F-004 | #47 | LF-001 | DP-01/02 | - | - | 미착수 |
 | F-005 | #48 | 없음 | - | - | - | 미착수 |
 | F-006 | #53 | LF-002 | DP-01/02 | `hr_ops` contracts/service/api | tests/test_handoff.py | 부분 구현(legacy G1) |

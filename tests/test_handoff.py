@@ -31,7 +31,7 @@ def test_approval_to_case_outbox_and_idempotent_worker(client, payload):
     assert result.status_code == 200
     case = result.json()
     assert len(case['tasks']) == 3
-    assert all(t['due_on'] == '2026-08-12' and t['status'] == 'PENDING' for t in case['tasks'])
+    assert all(t['due_on'] is None and t['status'] == 'NEEDS_REVIEW' for t in case['tasks'])
     duplicate = client.post('/api/hire-confirmations', json=payload, headers=AUTH)
     assert duplicate.json()['id'] == case['id']
     for model in [HandoffEvent, OnboardingCase, Outbox, AuditRecord]:
