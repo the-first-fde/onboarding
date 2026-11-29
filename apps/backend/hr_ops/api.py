@@ -11,11 +11,14 @@ from .service import confirm, view, Conflict, scoped_cases
 from .auth import load_principals, require_role, Role, Principal
 from .worker import tick
 from . import data_policy
+from .settings import ConfigError
 
 logger = logging.getLogger("hr_ops")
 
 def create_app(url: str | None = None) -> FastAPI:
     policy = data_policy.load_policy(data_policy.POLICY_PATH)
+    if not os.environ.get("DEMO_HR_TOKEN") and not os.environ.get("DEMO_PRINCIPALS"):
+        raise ConfigError("missing required environment variable: DEMO_HR_TOKEN or DEMO_PRINCIPALS")
     principals = load_principals(os.environ)
     engine, factory = database(url)
     @asynccontextmanager
@@ -78,4 +81,3 @@ def create_app(url: str | None = None) -> FastAPI:
 
     return app
 
-app = create_app()

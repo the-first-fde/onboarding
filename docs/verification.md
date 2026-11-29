@@ -171,3 +171,26 @@ G1~G2는 합성 데이터용 초기 수직 흐름만 구현했다. 56개 전체 
 | `uv run pytest` | 전부 통과 | 178 passed, 경고 2건 | PASS |
 | Compose에서 hire API 호출 | - | 실행 안 함 | NOT RUN (pytest 경계 검증으로 대신함) |
 
+## F-021 개발 환경·CI 검증 · 2026-11-29 KST
+로컬 macOS, Docker 29.9.3. smoke는 격리된 `COMPOSE_PROJECT_NAME`으로 실행했고 종료 후 컨테이너·볼륨 잔존 0을 확인했다.
+| AC | 케이스 | 예상 | 실제 | 결과 |
+|---|---|---|---|---|
+| F-021-AC-01 | `uv run pytest -q` | 전체 통과 | 191 passed, 경고 2(기존 Starlette·Alembic deprecation) | PASS |
+| F-021-AC-01 | `npm ci --ignore-scripts && npm run build` | 빌드 성공 | 성공 | PASS |
+| F-021-AC-01 | CI `verify` summary·`postgres-smoke` job | summary에 PASS/FAIL 기록 | PR CI 결과로 확인 예정 | NOT RUN |
+| F-021-AC-02 | S1 새 PostgreSQL DB migration → `/health` | migrate exit 0, 200 | 일치 | PASS |
+| F-021-AC-02 | S2 인증 POST → GET case | 200, 같은 case | 일치 | PASS |
+| F-021-AC-02 | S3 worker 단발 | exit 0, `processed=1` | 일치 | PASS |
+| F-021-AC-03 | S4 중복: 같은 이벤트 재전송 → worker | 같은 case, `processed=0` | 일치 | PASS |
+| F-021-AC-03 | S5 재시작: migrate 재실행 | exit 0 | 일치 | PASS |
+| F-021-AC-03 | S6 거부: 인증 없는 POST | 403(기존 인증 계약) | 403 | PASS |
+| F-021-AC-02 | S7 worker `DATABASE_URL=` | exit 1, 변수 이름만, `demo:demo` 없음 | 일치 | PASS |
+| F-021-AC-02 | S8 API principal 변수 빈 값 | 0이 아닌 exit, 이름만, 토큰·DB 자격 없음 | exit 1, 일치 | PASS |
+| F-021-AC-02 | 단위·subprocess: DB URL 없음/빈 값, principal 없음/빈 값, 잘못된 URL 마커 비반사, worker·alembic traceback 없음 | 고정 문구 | `tests/devenv/test_settings.py` 일치 | PASS |
+| F-021-AC-03 | Docker 없음(실패하는 `docker` shim) | S1~S8 NOT RUN, exit 2, `--require-docker`면 exit 1 | 일치 | PASS |
+| F-021-AC-03 | `render_table`·`exit_code`·케이스 예외 격리 | NOT RUN을 PASS로 표시하지 않음 | `tests/devenv/test_smoke_report.py` 일치 | PASS |
+| - | 시스템 `/usr/bin/python3`(3.9.6)로 smoke | README 안내 경로 동작 | 2차 리뷰에서 import 오류 발견 → `from __future__ import annotations`로 수정 후 S1~S8 PASS | PASS |
+| - | README 로컬 SQLite 절차(`DATABASE_URL` export, `uvicorn --factory`) | health 200, worker exit 0, URL 없으면 거부 | 일치 | PASS |
+| - | 로컬 Smoke 소요 시간 | 20분 이내 | 약 40초(이미지 캐시 있음). CI 실측은 PR에서 | PASS(로컬) |
+| - | Gitleaks | no leaks | 로컬 바이너리 없음. CI `verify`에서 실행 | NOT RUN |
+SQLite 테스트와 smoke 1회 왕복은 PostgreSQL 동시성 검증(F-028)을 대신하지 않는다. worker loop 서비스와 frontend 컨테이너는 smoke 대상이 아니다.

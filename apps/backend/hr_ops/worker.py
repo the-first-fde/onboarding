@@ -21,7 +21,13 @@ def tick(factory, mode: str = "mock") -> int:
 if __name__ == "__main__":
     from sqlalchemy.exc import DBAPIError
 
-    engine, factory = database()
+    from .settings import ConfigError
+
+    try:
+        engine, factory = database()
+    except ConfigError as exc:
+        print(str(exc), file=sys.stderr)
+        sys.exit(1)
     while True:
         try:
             processed = tick(factory, os.getenv("ADAPTER_MODE", "mock"))
