@@ -52,7 +52,7 @@ CI는 SQLite 기반 테스트만 실행하고, PostgreSQL 경로(db → migrate 
 | F-021-AC-03 | `tests/devenv/test_smoke_report.py`, smoke S1~S8, `docs/verification.md` | 예상/실제와 PASS/FAIL/NOT RUN 기록, Docker 없음은 NOT RUN |
 
 ## Open Questions
-- Q1: `postgres-smoke`를 PR 필수 체크로 지정할지는 사람이 결정한다(브랜치 보호 설정 변경).
+- Q1: `postgres-smoke`를 PR 필수 체크로 지정할지는 사람이 결정한다(브랜치 보호 설정 변경). (해결 2026-11-29: 사용자 요청으로 ruleset `main_branch_protection`의 필수 체크에 `postgres-smoke` 추가. 기존 `verify` 유지)
 
 ## References
 - `specs/constitution.md` 원칙 9·10·12, D8

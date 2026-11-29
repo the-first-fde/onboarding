@@ -124,7 +124,7 @@ smoke는 stdlib(`subprocess`, `urllib.request`, `json`, `dataclasses`, `argparse
 - R1: `--factory` 전환으로 README의 uvicorn 명령이 바뀐다. README에 반영한다(Claude).
 - R2: SQLite fallback 제거로 `DATABASE_URL` 없이 쓰던 로컬 절차가 실패한다(의도된 변화). README 1단계에 `DATABASE_URL=sqlite:///./hr_ops.db`를 명시한다(Claude).
 - R3: CI Docker 빌드 시간. 실측해 기록한다.
-- Q1: `postgres-smoke`를 필수 체크로 지정할지는 사람이 결정한다.
+- Q1: `postgres-smoke`를 필수 체크로 지정할지는 사람이 결정한다. (해결 2026-11-29: 사용자 요청으로 ruleset `main_branch_protection`의 필수 체크에 `postgres-smoke` 추가. 기존 `verify` 유지)
 
 ## Approval
 - 승인자: 저장소 소유자(사용자) / 시각: 2026-11-29 KST / 조건: `DATABASE_URL`과 principal 설정 둘 다 필수(사용자 선택), 위 Scope 내 구현
