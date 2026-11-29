@@ -177,7 +177,7 @@ G1~G2는 합성 데이터용 초기 수직 흐름만 구현했다. 56개 전체 
 |---|---|---|---|---|
 | F-021-AC-01 | `uv run pytest -q` | 전체 통과 | 191 passed, 경고 2(기존 Starlette·Alembic deprecation) | PASS |
 | F-021-AC-01 | `npm ci --ignore-scripts && npm run build` | 빌드 성공 | 성공 | PASS |
-| F-021-AC-01 | CI `verify` summary·`postgres-smoke` job | summary에 PASS/FAIL 기록 | PR CI 결과로 확인 예정 | NOT RUN |
+| F-021-AC-01 | CI `verify`·`postgres-smoke`(PR #100, run 46235380505) | 두 job 성공, summary에 결과 표 기록 | `verify` success(31s, Verification summary 단계 성공), `postgres-smoke` success(37s, 로그에 S1~S8 PASS 표) | PASS |
 | F-021-AC-02 | S1 새 PostgreSQL DB migration → `/health` | migrate exit 0, 200 | 일치 | PASS |
 | F-021-AC-02 | S2 인증 POST → GET case | 200, 같은 case | 일치 | PASS |
 | F-021-AC-02 | S3 worker 단발 | exit 0, `processed=1` | 일치 | PASS |
@@ -191,6 +191,6 @@ G1~G2는 합성 데이터용 초기 수직 흐름만 구현했다. 56개 전체 
 | F-021-AC-03 | `render_table`·`exit_code`·케이스 예외 격리 | NOT RUN을 PASS로 표시하지 않음 | `tests/devenv/test_smoke_report.py` 일치 | PASS |
 | - | 시스템 `/usr/bin/python3`(3.9.6)로 smoke | README 안내 경로 동작 | 2차 리뷰에서 import 오류 발견 → `from __future__ import annotations`로 수정 후 S1~S8 PASS | PASS |
 | - | README 로컬 SQLite 절차(`DATABASE_URL` export, `uvicorn --factory`) | health 200, worker exit 0, URL 없으면 거부 | 일치 | PASS |
-| - | 로컬 Smoke 소요 시간 | 20분 이내 | 약 40초(이미지 캐시 있음). CI 실측은 PR에서 | PASS(로컬) |
-| - | Gitleaks | no leaks | 로컬 바이너리 없음. CI `verify`에서 실행 | NOT RUN |
+| - | Smoke 소요 시간 | 20분 이내 | 로컬 약 40초(이미지 캐시 있음), CI job 37초 | PASS |
+| - | Gitleaks | no leaks | CI `verify`의 Gitleaks 단계 성공(로컬 바이너리 없음) | PASS |
 SQLite 테스트와 smoke 1회 왕복은 PostgreSQL 동시성 검증(F-028)을 대신하지 않는다. worker loop 서비스와 frontend 컨테이너는 smoke 대상이 아니다.
