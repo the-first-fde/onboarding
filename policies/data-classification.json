@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "status": "product-proposal; company and legal rules unconfirmed (F-027 Q1, Q2)",
+  "tiers": ["ALLOWED", "RESTRICTED", "FORBIDDEN"],
+  "retention_classes": {
+    "CASE_LIFETIME": {"period": "UNCONFIRMED", "note": "case 종료 후 보관 기간은 확인 필요"},
+    "AUDIT_PERIOD": {"period": "UNCONFIRMED", "note": "감사 보관 기간은 확인 필요"},
+    "NOT_STORED": {"period": "N/A", "note": "저장하지 않는다"}
+  },
+  "deletion_methods": ["DELETE", "PSEUDONYMIZE", "NOT_STORED"],
+  "fields": {
+    "schema_version": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "event_type": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "event_id": {"tier": "ALLOWED", "retention": "AUDIT_PERIOD", "deletion": "DELETE"},
+    "candidate_id": {"tier": "RESTRICTED", "retention": "CASE_LIFETIME", "deletion": "PSEUDONYMIZE"},
+    "employee_id": {"tier": "RESTRICTED", "retention": "CASE_LIFETIME", "deletion": "PSEUDONYMIZE"},
+    "team_id": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "leader_id": {"tier": "RESTRICTED", "retention": "CASE_LIFETIME", "deletion": "PSEUDONYMIZE"},
+    "buddy_id": {"tier": "RESTRICTED", "retention": "CASE_LIFETIME", "deletion": "PSEUDONYMIZE"},
+    "confirmed_on": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "start_on": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "employment_type": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "work_mode": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "probation_months": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "experienced": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "laptop_required": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "source_refs": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "id": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "case_id": {"tier": "ALLOWED", "retention": "AUDIT_PERIOD", "deletion": "DELETE"},
+    "tasks": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "execution_status": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "adapter_mode": {"tier": "ALLOWED", "retention": "NOT_STORED", "deletion": "NOT_STORED"},
+    "status": {"tier": "ALLOWED", "retention": "CASE_LIFETIME", "deletion": "DELETE"},
+    "processed": {"tier": "ALLOWED", "retention": "NOT_STORED", "deletion": "NOT_STORED"}
+  },
+  "forbidden": [
+    "salary", "offer_amount", "compensation",
+    "interview_score", "interview_notes",
+    "reference_text", "reference_provider",
+    "resume",
+    "probation_confirmation_text",
+    "accommodation_text",
+    "name", "personal_email", "phone", "address", "resident_registration_number",
+    "hr_approved", "actor", "role"
+  ],
+  "purposes": {
+    "handoff_storage": [
+      "schema_version", "event_type", "event_id", "candidate_id", "employee_id", "team_id",
+      "leader_id", "buddy_id", "confirmed_on", "start_on", "employment_type", "work_mode",
+      "probation_months", "experienced", "laptop_required", "source_refs"
+    ],
+    "api_case_view": ["id", "candidate_id", "employee_id", "tasks", "execution_status", "adapter_mode"],
+    "log": ["event_id", "case_id", "processed", "status"],
+    "search_index": ["case_id", "team_id", "confirmed_on", "start_on", "employment_type", "work_mode", "source_refs"],
+    "model_context": [
+      "case_id", "team_id", "confirmed_on", "start_on", "employment_type", "work_mode", "source_refs",
+      "probation_months", "experienced", "laptop_required"
+    ]
+  }
+}

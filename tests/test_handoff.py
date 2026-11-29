@@ -85,8 +85,9 @@ def test_database_failure_rolls_back_entire_handoff(client, payload):
             raise RuntimeError('synthetic DB failure')
     sa_event.listen(engine, 'before_cursor_execute', fail_on_audit)
     try:
-        with pytest.raises(RuntimeError, match='synthetic DB failure'):
-            client.post('/api/hire-confirmations', json=payload, headers=AUTH)
+        response = client.post('/api/hire-confirmations', json=payload, headers=AUTH)
+        assert response.status_code == 500
+        assert response.json() == {'detail': 'internal error'}
     finally:
         sa_event.remove(engine, 'before_cursor_execute', fail_on_audit)
     for model in [HandoffEvent, OnboardingCase, Outbox, AuditRecord]:

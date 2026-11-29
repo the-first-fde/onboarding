@@ -132,3 +132,32 @@ G1~G2는 합성 데이터용 초기 수직 흐름만 구현했다. 56개 전체 
 - `candidate_id`·`employee_id`는 전역 유일이다. 다른 tenant가 같은 ID로 승인하면 409로 존재가 드러나고, 먼저 등록해 다른 tenant의 승인을 막을 수 있다. 합성 단일 조직 MVP에서는 수용한다(Q2). 다중 tenant 운영 전에 `(tenant_id, …)` 복합 유일로 바꾸는 계약 변경이 필요하다.
 - mock worker tick은 모든 tenant의 outbox를 처리한다(응답은 건수뿐). tenant별 처리는 F-028에서 검토한다.
 - 역할별 응답 필드 축소는 없다(F-047).
+
+## F-027 데이터 분류·개인정보 allowlist · 2026-11-29 KST
+| AC | 검사 | 예상 | 실제 | 결과 |
+|---|---|---|---|---|
+| F-027-AC-01 | `tests/privacy/test_data_classification.py` 정책·계약 | 모든 필드에 등급·보관·삭제 값, `handoff_storage` = `HireConfirmedEvent` 필드, RESTRICTED 4개, FORBIDDEN과 fields 겹침 없음 | 일치 | PASS |
+| F-027-AC-01 | 같은 파일, 정책 오류 | 알 수 없는 등급·보관·삭제, 겹침, 미분류 필드, `log`·`search_index`·`model_context`에 RESTRICTED, 필수 purpose 누락, fields 값 형식 오류, 깨진 JSON, 파일 없음이면 고정 문구로 거부. 앱 생성도 실패 | 일치 | PASS |
+| F-027-AC-02 | 같은 파일, API 거부 | FORBIDDEN 18개 키와 ID 필드 원문(자유 텍스트·이메일 형태)은 422, 응답에 키·marker 없음, 5개 테이블 건수 불변 | 일치 | PASS |
+| F-027-AC-02 | 같은 파일, 저장·로그 | 거부 뒤 정상·중복(200)·충돌(409) 동안 caplog·stdout·stderr와 SQLite 파일 바이트·테이블 dump에 marker 0건, 로그에 사람 식별자 값 0건 | 0건 | PASS |
+| F-027-AC-02 | 같은 파일, 500 | marker·DB URL을 담은 예외 → `{"detail": "internal error"}`, 응답·로그에 marker 없음, `raise_server_exceptions=True`에서도 예외 미전파 | 일치 | PASS |
+| F-027-AC-02 | 같은 파일, 투영 | `model_context`·`search_index`에 RESTRICTED 필드 없음. FORBIDDEN·미분류 키·알 수 없는 purpose는 거부, 오류에 키·값 없음. `handoff_storage`는 16개 필드 그대로, 입력 불변 | 일치 | PASS |
+| F-027-AC-02 | 실제 검색 색인·모델 호출 경계 | 소비자가 `project`를 거침 | 연결 코드 없음 | NOT RUN (F-042·F-043에서 연결) |
+| F-027-AC-03 | 이 표 | 예상/실제와 PASS/FAIL/NOT RUN 기록 | 기록 | PASS |
+| 전체 | `uv run pytest` | 전부 통과 | 178 passed, 경고 2건 | PASS |
+| 전체 | `npm run build`(`apps/frontend`) | 성공 | 성공 | PASS |
+| 전체 | Compose 이미지 빌드(`COPY policies`) | 컨테이너에서 정책 로드 | 실행 안 함 | NOT RUN (Docker daemon 미기동) |
+| 독립 리뷰 | ecc:security-reviewer | CRITICAL 0 | CRITICAL 0, HIGH 1(500 traceback 유출), MEDIUM 3. 모두 반영 | PASS |
+
+수동 재현 결과(실제 uvicorn, scratchpad 임시 SQLite, `confirm`이 marker·DB URL 형태 문자열을 담은 예외를 던지게 바꿈).
+| 단계 | 예상 | 실제 |
+|---|---|---|
+| 수정 전(`exception_handler(Exception)`만) | 응답 500 고정 | 응답은 고정, stderr traceback에 marker·DB URL 2건 → FAIL |
+| 수정 후(HTTP 미들웨어 변환) | 응답 500 고정, stdout·stderr에 marker·DB URL·traceback 0건 | 0건 |
+
+제한 사항:
+- `project`는 최상위 키만 검사한다. 값 안쪽 원문 검사는 F-013·F-042에서 다룬다.
+- 보관 기간은 `UNCONFIRMED`이고 자동 만료·삭제·가명화는 구현하지 않았다.
+- 기존 테스트 `test_database_failure_rolls_back_entire_handoff`는 기대값을 예외 전파에서 500 고정 응답으로 바꿨다. 롤백 검증은 유지했다(Plan Change Log).
+- ruff는 개발 의존성에 없어 실행하지 않았다(N/A).
+

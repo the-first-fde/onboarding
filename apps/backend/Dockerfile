@@ -4,6 +4,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-build
 COPY apps/backend apps/backend
+COPY policies policies
 COPY migrations migrations
 COPY alembic.ini .
 ENV PYTHONPATH=/app/apps/backend
