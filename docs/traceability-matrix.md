@@ -1,5 +1,7 @@
 # 추적성 매트릭스
 
+`F-001`~`F-018`은 legacy 로컬 번호다. GitHub Issue의 Feature ID(`[FEAT-NNN]` = `F-NNN`)와 번호가 같아도 다른 기능이며, 대응표는 F-019(#21)에서 정한다.
+
 | Feature | 근거 | 계약/구현 | 검증 | 상태 |
 |---|---|---|---|---|
 | [F-001](../specs/features/F-001.md) | DP-01/02 | 해당 feature/plan | 향후 AC1/AC2 평가 | 합성 계약만 |
