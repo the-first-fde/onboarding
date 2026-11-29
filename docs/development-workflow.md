@@ -25,7 +25,7 @@ Customer Problem → Constitution → PRD → Feature Spec → Implementation Pl
 
 ### Feature ID
 - Feature ID의 기준은 GitHub Issue다. Issue 제목은 `[FEAT-NNN]`, 본문의 Feature ID는 `F-NNN`이며 같은 번호를 가리킨다.
-- `specs/features/F-001.md`~`F-018.md`처럼 slug가 없는 기존 파일은 legacy다. 번호가 같아도 GitHub의 F-NNN과 의미가 다르다. 대응표와 이관은 F-019(#21)에서 처리하고, 그 전에는 legacy 파일을 새 Feature의 명세로 쓰지 않는다. 필요한 AC·계약은 새 Spec의 References에 출처를 적고 옮긴다.
+- 구 로컬 명세 F-001~018은 F-019(#21)에서 `specs/legacy/`의 `LF-001`~`LF-018`로 옮겼다. 번호가 같아도 GitHub의 F-NNN과 의미가 다르다. legacy 파일을 새 Feature의 명세로 쓰지 않는다. `docs/feature-id-map.md`에서 대응 AC를 찾아 새 Spec의 References에 `LF-NNN-ACn`으로 출처를 적고 옮긴다.
 
 ## 2. 1+1+1+1+1 원칙
 ```text

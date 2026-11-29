@@ -15,7 +15,7 @@
 ## Development Rules
 - SDD를 따른다: Constitution → PRD → Feature Spec → Plan → Human Approval → Implementation → Verification → Commit/PR → Human Acceptance. 승인된 Spec·Plan 없이 기능 코드를 쓰지 않는다.
 - 1 Feature + 1 File + 1 Conversation + 1 Plan + 1 Commit을 작업 단위로 쓴다. 한 작업에서 다른 Feature를 구현하지 않고, 관련 없는 리팩터링을 하지 않는다. 파일 수·대화 횟수·계획 수정·물리적 커밋 수를 하나로 제한하는 뜻은 아니다(상세는 workflow 문서).
-- Feature ID의 기준은 GitHub Issue다(`[FEAT-NNN]` = `F-NNN`). Spec은 `specs/features/F-NNN-<slug>.md`, Plan은 `specs/plans/F-NNN-plan.md`다. slug 없는 `specs/features/F-001.md`~`F-018.md`는 legacy이며 번호가 같아도 다른 기능이다.
+- Feature ID의 기준은 GitHub Issue다(`[FEAT-NNN]` = `F-NNN`). Spec은 `specs/features/F-NNN-<slug>.md`, Plan은 `specs/plans/F-NNN-plan.md`다. 구 로컬 명세는 `specs/legacy/`의 `LF-001`~`LF-018`로 보존했으며 번호가 같아도 다른 기능이다. 대응은 `docs/feature-id-map.md`를 본다.
 - 상위 문서와 Spec이 충돌하거나 Spec이 모호하면 추측하지 말고 보고한다. 미확인 회사 규칙은 Open Questions로 남긴다.
 - 시작할 때 git 상태, 현재 브랜치·worktree, 관련 Issue·Spec·계약·근거·선행 조건을 확인한다.
 
