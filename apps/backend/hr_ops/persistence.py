@@ -1,6 +1,6 @@
 import os
 from datetime import datetime, timezone
-from sqlalchemy import JSON, String, ForeignKey, create_engine
+from sqlalchemy import JSON, String, ForeignKey, UniqueConstraint, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 class Base(DeclarativeBase):
@@ -8,12 +8,14 @@ class Base(DeclarativeBase):
 
 class HandoffEvent(Base):
     __tablename__ = "handoff_event"
+    tenant_id: Mapped[str] = mapped_column(String(80))
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     payload_hash: Mapped[str] = mapped_column(String(64))
     payload: Mapped[dict] = mapped_column(JSON)
 
 class OnboardingCase(Base):
     __tablename__ = "onboarding_case"
+    tenant_id: Mapped[str] = mapped_column(String(80))
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     candidate_id: Mapped[str] = mapped_column(String(80), unique=True)
     employee_id: Mapped[str] = mapped_column(String(80), unique=True)
@@ -22,6 +24,7 @@ class OnboardingCase(Base):
 
 class Outbox(Base):
     __tablename__ = "outbox"
+    tenant_id: Mapped[str] = mapped_column(String(80))
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     case_id: Mapped[str] = mapped_column(ForeignKey("onboarding_case.id"), unique=True)
     action: Mapped[str] = mapped_column(String(80), default="mock-preparation-request")
@@ -34,11 +37,22 @@ class MockReceipt(Base):
 
 class AuditRecord(Base):
     __tablename__ = "audit_record"
+    tenant_id: Mapped[str] = mapped_column(String(80))
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     case_id: Mapped[str] = mapped_column(ForeignKey("onboarding_case.id"))
     actor: Mapped[str] = mapped_column(String(80))
+    actor_role: Mapped[str] = mapped_column(String(20))
     payload_hash: Mapped[str] = mapped_column(String(64))
     recorded_at: Mapped[str] = mapped_column(String(40), default=lambda: datetime.now(timezone.utc).isoformat())
+
+class CaseAccess(Base):
+    __tablename__ = "case_access"
+    __table_args__ = (UniqueConstraint("case_id", "subject_id", "role"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(80))
+    case_id: Mapped[str] = mapped_column(ForeignKey("onboarding_case.id"))
+    subject_id: Mapped[str] = mapped_column(String(80))
+    role: Mapped[str] = mapped_column(String(20))
 
 def database(url: str | None = None):
     target = url or os.getenv("DATABASE_URL", "sqlite:///./hr_ops.db")

@@ -1,16 +1,17 @@
 import os
-import secrets
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Depends, Header, HTTPException
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from .contracts import HireConfirmedEvent
 from .persistence import database, Base, OnboardingCase
-from .service import confirm, view, Conflict
+from .service import confirm, view, Conflict, scoped_cases
+from .auth import load_principals, require_role, Role, Principal
 from .worker import tick
 
 def create_app(url: str | None = None) -> FastAPI:
+    principals = load_principals(os.environ)
     engine, factory = database(url)
     @asynccontextmanager
     async def lifespan(app):
@@ -23,12 +24,7 @@ def create_app(url: str | None = None) -> FastAPI:
 
     app = FastAPI(title="HR Operations · local synthetic demo", lifespan=lifespan)
     app.state.factory = factory
-
-    def hr_actor(authorization: str | None = Header(default=None)) -> str:
-        token = os.getenv("DEMO_HR_TOKEN", "")
-        if not token or not authorization or not secrets.compare_digest(authorization, "Bearer " + token):
-            raise HTTPException(403, "demo HR authorization required")
-        return "demo-hr"
+    app.state.principals = principals
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request, exc):
@@ -40,27 +36,27 @@ def create_app(url: str | None = None) -> FastAPI:
         return {"status": "ok", "mode": "synthetic-mock", "full_service": False}
 
     @app.post("/api/hire-confirmations")
-    def hire(event: HireConfirmedEvent, actor: str = Depends(hr_actor)):
+    def hire(event: HireConfirmedEvent, principal: Principal = Depends(require_role(Role.HR))):
         try:
-            return confirm(factory, event, actor)
+            return confirm(factory, event, principal)
         except Conflict:
             raise HTTPException(409, "event/candidate conflict; HR review required")
 
     @app.get("/api/cases")
-    def cases(actor: str = Depends(hr_actor)):
+    def cases(principal: Principal = Depends(require_role(*Role))):
         with factory() as session:
-            return [view(session, c) for c in session.scalars(select(OnboardingCase)).all()]
+            return [view(session, c) for c in session.scalars(scoped_cases(principal)).all()]
 
     @app.get("/api/cases/{case_id}")
-    def case(case_id: str, actor: str = Depends(hr_actor)):
+    def case(case_id: str, principal: Principal = Depends(require_role(*Role))):
         with factory() as session:
-            c = session.get(OnboardingCase, case_id)
+            c = session.scalar(scoped_cases(principal).where(OnboardingCase.id == case_id))
             if not c:
                 raise HTTPException(404, "case not found")
             return view(session, c)
 
     @app.post("/api/mock-worker/tick")
-    def run_worker(actor: str = Depends(hr_actor)):
+    def run_worker(principal: Principal = Depends(require_role(Role.HR))):
         return {"processed": tick(factory, os.getenv("ADAPTER_MODE", "mock"))}
 
     return app
