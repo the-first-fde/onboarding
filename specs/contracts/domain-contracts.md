@@ -169,6 +169,7 @@
 | status | enum | N | `pending`, `processing`, `succeeded`, `failed`, `dead` |
 | attempts | int | N | |
 | next_attempt_at, lease_until | timestamp | Y | |
+| last_error | string | Y | 마지막 실패의 예외 종류만. 메시지·payload는 넣지 않는다 |
 | created_at | timestamp | N | |
 
 - 허용 전이:
@@ -176,9 +177,11 @@
   - `failed → processing`(backoff 후 재시도)
   - `failed → dead`(재시도 한도 초과)
   - `lease_until`이 지난 `processing`은 다시 가져갈 수 있다.
-- 전달은 최소 1회(at-least-once)이고 중복은 수신처 idempotency로 막는다. mock receipt는 outbox당 하나다(`mock_receipt.outbox_id` PK).
+- 전달은 최소 1회(at-least-once)이고 중복은 수신처 idempotency로 막는다. mock receipt는 outbox당 하나다(`mock_receipt.outbox_id` PK, `mock_receipt.idempotency_key` 유일).
+- worker는 `attempts`를 fencing 값으로 쓴다. 성공·실패 기록은 claim 때의 `attempts`와 같고 `processing`일 때만 반영한다.
+- 재시도 한도·backoff·lease 값은 기술 기본값이다(F-028 Q1). `failed`가 한도에 닿으면 `dead`(DLQ)다.
 - outbox status만 소문자다. 현행 코드와 0001 데이터의 값을 그대로 유지하기 위해서다. 대문자로 바꾸려면 F-028 migration에서 데이터까지 함께 옮겨야 한다.
-- 현행 구현은 `pending → succeeded`만 있고 `case_id`가 유일하다(case당 action 하나). lease·backoff·DLQ와 유일성 키를 `idempotency_key`로 바꾸는 일은 F-028이 한다.
+- F-028(0003)이 기존 `action` 컬럼을 `action_type`으로 바꾸고, `case_id` 유일을 없애고 유일성 키를 `idempotency_key`로 옮겼다. approval 재확인은 F-012가 구현한다.
 
 ### 2.7 audit
 - 필수 필드: `id`, `tenant_id`, `case_id`, `actor`, `actor_role`, `action`, `payload_hash`, `recorded_at`(timestamp)
@@ -236,3 +239,4 @@
   - case 입력 위치, task 전이 문구, outbox 소문자 사유를 명시했다.
 - 2026-11-29: F-022 Plan 승인에 따라 principal·case 접근 규칙, `case_access`, `audit_record.actor_role`을 추가했다. 0002 내용을 구체화했다.
 - 2026-11-29: F-027 Plan 승인에 따라 데이터 분류 계약(`data-classification.md`) 참조를 §3에 추가했다.
+- 2026-11-29: F-028 Plan 승인에 따라 outbox `last_error`, `mock_receipt.idempotency_key`, fencing 규칙을 추가했다. `action`→`action_type`, `case_id` 유일 제거를 반영했다.

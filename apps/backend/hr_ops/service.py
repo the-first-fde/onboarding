@@ -1,6 +1,6 @@
 import hashlib
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -36,7 +36,9 @@ def confirm(factory, event: HireConfirmedEvent, principal: Principal) -> dict:
                 tasks=[{"id": f"ON-{i:02}", "status": "PENDING", "due_on": due} for i in range(1, 4)])
             session.add(case)
             session.flush()
-            session.add(Outbox(tenant_id=principal.tenant_id, id=str(uuid4()), case_id=case_id))
+            action_type = "mock-preparation-request"
+            session.add(Outbox(tenant_id=principal.tenant_id, id=str(uuid4()), case_id=case_id,
+                action_type=action_type, idempotency_key=f"{case_id}:{action_type}", created_at=datetime.now(timezone.utc)))
             session.add(AuditRecord(tenant_id=principal.tenant_id, id=str(uuid4()), case_id=case_id, actor=principal.subject_id, actor_role=principal.role, payload_hash=digest))
             for subject, role in ((event.leader_id, Role.LEADER), (event.buddy_id, Role.BUDDY)):
                 if subject:
