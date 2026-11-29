@@ -5,6 +5,7 @@
 | Feature ID 대응표(`docs/feature-id-map.md`) | 작성 | 새 Feature Spec은 `specs/features/`에 진행한 Feature만 있다. legacy 18개는 `specs/legacy/` |
 | 도메인 계약(`specs/contracts/domain-contracts.md`) | 확정(F-020) | 계약만 확정. 대부분 엔티티는 테이블 미구현 |
 | HireConfirmedEvent Pydantic allowlist | 구현 | 합성 ID만, 실원천 adapter 없음 |
+| 데이터 분류·목적별 allowlist(F-027) | 부분 구현 | 정책 시작 검증, 목적별 투영(`project`), API 고정 500, 로그 투영. 검색·모델 실제 연결 없음(경계 함수만). 보관 기간 `UNCONFIRMED`, 자동 삭제 없음 |
 | HR demo 승인 API와 audit hash | 구현 | 승인 만료·취소 없음 |
 | demo 인증·RBAC·tenant/case 격리(F-022) | 부분 구현 | 합성 principal(HR·LEADER·BUDDY)과 SQL 범위 조회. 실제 SSO·토큰 만료 없음. PostgreSQL에서 migration 0002 NOT RUN |
 | case + ON-01~03 + outbox transaction | 구현 | ON-04~56 생성/기한 엔진 없음 |

@@ -1,1 +1,1 @@
-정책 JSON은 설계 명세다. 모든 항목이 runtime에 강제된다고 주장하지 않는다. 현재 mock-only와 이벤트 allowlist만 구현했다.
+정책 JSON은 설계 명세다. 모든 항목이 runtime에 강제된다고 주장하지 않는다. 현재 mock-only, 이벤트 allowlist, `data-classification.json`(F-027: 시작 시 형식 검증과 목적별 투영)만 구현했다. `data-classification.json`의 보관 기간은 `UNCONFIRMED`이고 자동 삭제는 구현하지 않았다.

@@ -191,7 +191,7 @@
 - 현행 `audit_record.recorded_at`은 문자열 컬럼이고 `action`이 없다. 보강은 F-043이 한다.
 
 ## 3. HireConfirmedEvent 경계
-상세 필드는 [hire-confirmed-event.md](hire-confirmed-event.md)를 본다.
+상세 필드는 [hire-confirmed-event.md](hire-confirmed-event.md)를 본다. 필드 등급·보관·삭제·목적별 allowlist는 [data-classification.md](data-classification.md)(F-027)를 본다.
 
 | 단계 | 책임 Feature | 규칙 |
 |---|---|---|
@@ -235,3 +235,4 @@
   - `tenant_id` migration 의존을 없앴다.
   - case 입력 위치, task 전이 문구, outbox 소문자 사유를 명시했다.
 - 2026-11-29: F-022 Plan 승인에 따라 principal·case 접근 규칙, `case_access`, `audit_record.actor_role`을 추가했다. 0002 내용을 구체화했다.
+- 2026-11-29: F-027 Plan 승인에 따라 데이터 분류 계약(`data-classification.md`) 참조를 §3에 추가했다.
