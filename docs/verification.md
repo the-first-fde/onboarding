@@ -69,3 +69,33 @@ G1~G2는 합성 데이터용 초기 수직 흐름만 구현했다. 56개 전체 
 | - | `npm run build` | 프론트엔드 변경 없음 | - | N/A |
 | - | 독립 리뷰(별도 컨텍스트) | CRITICAL 0 | CRITICAL 0, HIGH 1·MEDIUM 5·LOW 3 모두 문서·테스트에 반영 | PASS |
 계약의 대부분(task·evidence·proposal·approval·outbox 내구성)은 계약만 있고 구현은 소유 Feature 몫이다. 이 표는 그 구현을 검증한 결과가 아니다.
+
+## F-001 Scaffold 검증 · 2026-11-29 KST
+| AC | 검사 | 예상 | 실제 | 결과 |
+|---|---|---|---|---|
+| F-001-AC-01 | `tests/scaffold/test_startup.py` 5건 | health 200·본문 일치, 비 mock 시작 거부, 스키마 없음 exit 1·고정 문구, migration 후 `processed=0` 2회, 대기 작업 `processed=1→0` | 모두 일치 | PASS |
+| F-001-AC-01 | README 순서 수동 재현(macOS, 임시 SQLite) | 아래 표 | 아래 표 | PASS |
+| F-001-AC-01 | `docker compose up --build`(db·migrate·api·worker·frontend) | 5개 서비스 기동, `/health` 200 | 실행 안 함 | NOT RUN (Docker daemon 미기동) |
+| F-001-AC-02 | `docs/scaffold-assessment.md` | 구성 요소별 상태·근거·담당 Feature | 작성 | PASS(문서 리뷰) |
+| F-001-AC-03 | 이 표 | 예상/실제와 PASS/FAIL/NOT RUN 기록 | 기록 | PASS |
+| 전체 | `uv run pytest` | 전부 통과 | 150 passed, 경고 2건(리뷰 반영 후 재실행) | PASS |
+| 독립 리뷰 | ecc:python-reviewer | CRITICAL·HIGH 0 | MEDIUM 1·LOW 3. MEDIUM과 LOW 1건 반영, 나머지 2건은 범위 밖·중복 아님 | PASS |
+| 전체 | `npm run build`(`apps/frontend`) | 성공 | 성공 | PASS |
+
+수동 재현 결과. 실행 위치는 저장소 루트이고, `DATABASE_URL`은 scratchpad의 임시 SQLite다.
+| 단계 | 예상 | 실제 |
+|---|---|---|
+| migration 전 worker | exit 1, 고정 문구 | exit 1, 고정 문구 |
+| `uv run alembic upgrade head` | exit 0 | exit 0 |
+| `GET /health` | 200, `{"status":"ok","mode":"synthetic-mock","full_service":false}` | 같음 |
+| frontend proxy 경유 이벤트 승인 | 200 | 200 |
+| worker 2회 | `processed=1`, `processed=0`, exit 0 | 같음 |
+| Vite dev `/` | 200 | 200 |
+| proxy `/api/cases`(토큰 있음/없음) | 200 / 403 | 200 / 403 |
+
+제한 사항:
+- PostgreSQL·Compose 경로는 검증하지 않았다.
+- 브라우저 E2E는 없다.
+- `/health`는 DB 연결을 확인하지 않는다.
+- `--loop` 실행 중 일시적인 DB 오류가 나도 worker가 exit 1로 끝난다. 재시도는 F-028에서 다룬다.
+- PostgreSQL에서 스키마가 없을 때 나는 `ProgrammingError` 경로는 아직 실행하지 않았다(NOT RUN).

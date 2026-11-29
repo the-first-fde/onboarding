@@ -9,20 +9,30 @@ G0 명세 초안과 G1~G2의 작은 mock 수직 흐름을 제공한다. 승인�
 React 운영 화면은 mock 이벤트 승인·케이스 조회의 시작점이다. 운영 배포용이 아니다.
 
 ## 시작
+아래 순서대로 실행한다. 단계마다 health 확인 방법을 함께 적었다. 모든 명령은 저장소 루트에서 실행한다.
 ```sh
 uv sync --group dev
 uv run pytest
-# 터미널 1: 합성 데이터만 사용하는 로컬 API
+# 1) 스키마 초기화(SQLite 기본값 ./hr_ops.db). worker보다 먼저 실행한다.
+#    예전 순서(API 먼저)로 만든 hr_ops.db가 있으면 "table already exists"로 실패하니 합성 DB를 지우고 실행한다.
+uv run alembic upgrade head
+# 2) 터미널 1: 합성 데이터만 사용하는 로컬 API
 DEMO_HR_TOKEN=local-demo-only PYTHONPATH=apps/backend uv run uvicorn hr_ops.api:app --host 127.0.0.1 --port 8000
-# 터미널 2: worker (단발 실행, 필요할 때 반복)
+#    확인: curl http://127.0.0.1:8000/health
+#    → {"status":"ok","mode":"synthetic-mock","full_service":false}
+# 3) 터미널 2: worker(단발 실행, 필요하면 반복)
 PYTHONPATH=apps/backend uv run python -m hr_ops.worker
-# 터미널 3
+#    확인: exit 0, 출력 "worker processed=<N>"
+#    스키마가 없으면 고정 오류 문구를 출력하고 exit 1로 끝난다
+# 4) 터미널 3: frontend
 cd apps/frontend
 npm ci
 npm run dev -- --host 127.0.0.1
+#    확인: http://127.0.0.1:5173 응답, /api 요청은 8000으로 proxy된다
 ```
 화면에 로컬 demo 토큰을 입력한다. `.env` 파일은 자동으로 읽지 않는다.
 DB 기본값은 개발용 SQLite이며, PostgreSQL 검증을 대신하지 않는다.
+`/health`는 API 프로세스가 떠 있는지만 확인한다. DB 연결은 확인하지 않는다.
 
 ```sh
 # 전체 로컬 compose 환경: DB + migration + API + worker + frontend
@@ -30,12 +40,12 @@ DB 기본값은 개발용 SQLite이며, PostgreSQL 검증을 대신하지 않는
 # 실행 전 Docker가 켜져 있어야 한다.
 docker compose up --build
 ```
-Compose는 Alembic 초기화를 사용한다. SQLite 자동 테이블 생성은 로컬 테스트 편의 기능이다.
+Compose는 Alembic 초기화를 사용한다. API의 SQLite 자동 테이블 생성은 테스트 편의 기능이다. 스키마 초기화는 Alembic으로 한다.
 [명세](specs/prd.md) · [아키텍처](specs/architecture.md) · [핵심 계약](specs/contracts/hire-confirmed-event.md) ·
-[구현 상태](docs/implementation-status.md) · [운영/복구](docs/operations-guide.md) · [검증 기록](docs/verification.md).
+[구현 상태](docs/implementation-status.md) · [scaffold 평가](docs/scaffold-assessment.md) · [운영/복구](docs/operations-guide.md) · [검증 기록](docs/verification.md).
 
 ## 근거와 보존
 실제 확인한 데이터팩의 경로·절과 Notion 학습 페이지는 [근거 목록](docs/source-register.md)에 기록했다.
 원본 데이터팩은 기존 로컬 위치에 보존하고 Git에서 제외했다. 테스트는 합성 식별자만 쓴다.
-`.github/`와 `.git/`은 기존 그대로 보존했다. 기존 CI는 이전 구조를 참조하므로 새 구조와 호환되지 않는다.
-원격 연결은 보존했으나 push하지 않았고, 새 커밋도 만들지 않았다.
+CI(`.github/workflows/ci.yml`의 `verify`)는 PR마다 Gitleaks, `uv run pytest`, frontend build를 실행한다.
+변경은 Feature 브랜치와 PR로만 반영한다(`AGENTS.md`).

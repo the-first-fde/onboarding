@@ -7,8 +7,8 @@
 Compose의 demo DB 계정은 합성 시연 전용이며 회사 데이터 적재는 금지한다.
 
 ## migration/worker
-PostgreSQL은 `uv run alembic upgrade head`로 초기화한다 (DATABASE_URL 필요).
-worker는 `PYTHONPATH=apps/backend uv run python -m hr_ops.worker` 단발 처리다.
+스키마는 `uv run alembic upgrade head`로 초기화한다. PostgreSQL은 `DATABASE_URL`이 필요하고, 지정하지 않으면 SQLite `./hr_ops.db`를 쓴다.
+worker는 `PYTHONPATH=apps/backend uv run python -m hr_ops.worker` 단발 처리다. 성공하면 `worker processed=<N>`을 출력한다. DB에 연결할 수 없거나 스키마가 없으면 고정 문구를 출력하고 exit 1로 끝난다.
 Compose는 --loop worker를 사용한다. mock worker receipt와 status는 한 DB 트랜잭션이다.
 DB 중단이면 커밋되지 않은 상태는 롤백된다. DB 복구 후 worker를 재시작한다.
 외부 실행/재시도/backoff/DLQ는 아직 미구현이다. 미확인 외부 결과를 성공으로 바꾸지 않는다.
@@ -21,11 +21,14 @@ DB 중단이면 커밋되지 않은 상태는 롤백된다. DB 복구 후 worker
 백업에는 로컬 설정 등 민감한 파일이 있을 수 있으므로 Git/외부 서비스로 업로드하지 않는다.
 백업은 동기화 저장소/공유 디렉터리가 아닌 로컬 경로다. 별도 장기 보관은 사용자 정책에 따른다.
 
-## 기존 CI
-.github/ 전체는 보존했다. ci.yml은 이전 scripts/verify.py와 팀 설정을 참조한다.
-notion-sync.yml도 이전 협업 스크립트를 참조하므로 현재 구조에서 작동하지 않는다.
-이전 scripts를 성공 stub으로 대체하지 않았다. 사용자의 .github 보존 요구로 CI 수정은 남겨 둔다.
-기존 Git hooks도 보존되어 이전 스크립트에 의존할 수 있다. commit 전에 별도 검토가 필요하다.
-원격 origin은 팀 저장소 그대로이며 이 재구성 작업은 push하지 않는다.
+## CI
+`.github/workflows/ci.yml`의 `verify`는 PR과 `main` push마다 실행된다. 단계는 다음과 같다.
+- Gitleaks 비밀 검사
+- `uv run pytest`
+- frontend `npm run build`
+
+Sonar 분석은 `main` 수동 실행과 외부 분석 승인이 모두 있을 때만 돈다.
+`notion-sync.yml`은 `scripts/collaboration/`을 사용한다(F-059). 실제 동기화는 사람 승인 전까지 실행하지 않는다.
+변경은 Feature 브랜치와 PR로만 반영하고 머지는 사람이 한다.
 
 루트 AGENTS.md는 이전 .git/info/exclude에서 무시되던 파일이다. .git을 수정하지 않고 새 .gitignore의 명시적 예외로 추적 후보에 포함했다. 실제 staging/commit은 하지 않았다.
