@@ -1,5 +1,5 @@
 # HireConfirmedEvent v1 · G0 핵심 계약
-계약 상태: 초기 구현용 기준. 실연동·조직별 권한 매핑은 미확정.
+계약 상태: F-020(#33)에서 v1을 확정했다. 실연동과 조직별 권한 매핑은 아직 정하지 않았다. 공통 규칙(ID·시각·오류·hash)과 다른 엔티티는 [domain-contracts.md](domain-contracts.md)를 따른다.
 
 ## 조건
 최종합격은 별개 사건이다. 지원자가 입사 의사를 확정하고 HR이 근거를 검토한 뒤에만 이 이벤트를 승인한다.
@@ -17,10 +17,28 @@ work_mode(hybrid/office/remote), probation_months, experienced, buddy_id?, lapto
 ## 승인과 전달
 POST /api/hire-confirmations는 demo HR 토큰 소유자를 server actor demo-hr로 식별한다.
 입력 payload hash + actor + case를 audit에 결합한다. 현재는 이 직접 승인 endpoint만 구현했다.
-장기 대기 approval의 expiry/revoke/reapproval은 F-010에서 구현한다.
+실행 승인의 expiry/revoke/reapproval은 F-012에서 구현한다. HR 도메인 승인 기록(`hire_confirmation`)은 F-006이 분리한다.
 GET /api/cases, GET /api/cases/{id}, POST /api/mock-worker/tick도 같은 demo 인증이 필요하다.
 인증 실패 403, 계약 오류 422(본문 값 미노출), 충돌 409. 같은 이벤트/동일 payload 재수신은 같은 case 200.
 같은 지원자에 다른 event_id는 자동 갱신하지 않고 409/검토 대상으로 남긴다.
+
+## 생산자·소비자 경계 (F-020)
+- 생산자는 F-006이다. 서버 인증 HR actor가 근거를 승인한 뒤에만 이벤트를 만든다. actor와 승인 여부는 payload가 아니라 `hire_confirmation`에 기록한다.
+- 소비자는 F-007이다. 받은 payload를 `HireConfirmedEvent` 모델(`extra=forbid`, `frozen`)로 다시 검증하고, case·event·outbox·audit를 한 트랜잭션에 저장한다.
+- 요청에 `hr_approved`·`actor` 같은 자체 승인 필드가 있으면 422로 거부한다. 무시하고 넘어가지 않는다.
+- `schema_version`은 1만 받는다. 다른 값은 422다. 버전을 올릴 때는 이 문서와 `.schema.json`을 함께 바꾸고 소비자 Plan의 재승인을 받는다.
+
+## payload hash
+`sha256(json.dumps(event.model_dump(mode="json"), sort_keys=True).encode()).hexdigest()`. 검증된 모델을 정규화한 값이 대상이고 요청 바이트가 아니다. 그래서 키 순서나 공백만 다른 재전송은 같은 hash가 된다. 같은 event_id에 hash가 다르면 409다.
+
+## 계약 테스트
+`tests/contracts/test_hire_confirmed_event_contract.py`가 다음을 고정한다.
+- `.schema.json`과 모델 사이의 drift
+- allowlist 16개 필드
+- 금지 필드 422와 값 무반사
+- 미지원 버전 422
+- 동일 payload 재수신 시 200, 같은 키·다른 내용 409
+- 서버 actor와 hash 규칙
 
 ## EARS
 - WHEN 최종합격 통보만 관측된다 THE SYSTEM SHALL 입사확정 이벤트나 온보딩을 생성하지 않는다.
