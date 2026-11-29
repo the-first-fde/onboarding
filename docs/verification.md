@@ -146,7 +146,7 @@ G1~G2는 합성 데이터용 초기 수직 흐름만 구현했다. 56개 전체 
 | F-027-AC-03 | 이 표 | 예상/실제와 PASS/FAIL/NOT RUN 기록 | 기록 | PASS |
 | 전체 | `uv run pytest` | 전부 통과 | 178 passed, 경고 2건 | PASS |
 | 전체 | `npm run build`(`apps/frontend`) | 성공 | 성공 | PASS |
-| 전체 | Compose 이미지 빌드(`COPY policies`) | 컨테이너에서 정책 로드 | 실행 안 함 | NOT RUN (Docker daemon 미기동) |
+| 전체 | Compose 이미지 빌드(`COPY policies`) | 컨테이너에서 정책 로드 | 실행 안 함 | NOT RUN (Docker daemon 미기동). 머지 뒤 실행 결과는 아래 수정 작업 표 |
 | 독립 리뷰 | ecc:security-reviewer | CRITICAL 0 | CRITICAL 0, HIGH 1(500 traceback 유출), MEDIUM 3. 모두 반영 | PASS |
 
 수동 재현 결과(실제 uvicorn, scratchpad 임시 SQLite, `confirm`이 marker·DB URL 형태 문자열을 담은 예외를 던지게 바꿈).
@@ -160,4 +160,14 @@ G1~G2는 합성 데이터용 초기 수직 흐름만 구현했다. 56개 전체 
 - 보관 기간은 `UNCONFIRMED`이고 자동 만료·삭제·가명화는 구현하지 않았다.
 - 기존 테스트 `test_database_failure_rolls_back_entire_handoff`는 기대값을 예외 전파에서 500 고정 응답으로 바꿨다. 롤백 검증은 유지했다(Plan Change Log).
 - ruff는 개발 의존성에 없어 실행하지 않았다(N/A).
+
+머지 뒤 Compose 검증과 결함 수정(`fix/F-027-dockerignore-policies`, 2026-11-29 KST). `.dockerignore`가 allowlist 방식이라 `policies/`가 빌드 컨텍스트에서 빠져 있었다.
+| 검증 | 예상 | 실제 | 결과 |
+|---|---|---|---|
+| 수정 전 `docker compose build api`(main `dcd0930`) | 빌드 성공 | `COPY policies policies`에서 "/policies": not found | FAIL |
+| 수정 후 `docker compose build`(api·migrate·worker·frontend) | 4개 이미지 빌드 | 4개 Built | PASS |
+| 수정 후 컨테이너 안 `load_policy(POLICY_PATH)` | 정책 로드 | `/app/policies/data-classification.json` 로드 | PASS |
+| 수정 후 `docker compose up -d --wait api worker` | migrate 종료 코드 0, api·worker healthy, `/health` 200 | 일치(`mode: synthetic-mock`) | PASS |
+| `uv run pytest` | 전부 통과 | 178 passed, 경고 2건 | PASS |
+| Compose에서 hire API 호출 | - | 실행 안 함 | NOT RUN (pytest 경계 검증으로 대신함) |
 
