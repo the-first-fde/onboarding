@@ -11,4 +11,4 @@ ENV PYTHONPATH=/app/apps/backend
 ENV UV_CACHE_DIR=/tmp/uv-cache
 RUN useradd --create-home app && chown -R app:app /app
 USER app
-CMD ["uv", "run", "--no-sync", "uvicorn", "hr_ops.api:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uv", "run", "--no-sync", "uvicorn", "--factory", "hr_ops.api:create_app", "--host", "0.0.0.0", "--port", "8000"]

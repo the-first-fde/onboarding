@@ -7,10 +7,12 @@
 Compose의 demo DB 계정은 합성 시연 전용이며 회사 데이터 적재는 금지한다.
 
 ## migration/worker
-스키마는 `uv run alembic upgrade head`로 초기화한다. PostgreSQL은 `DATABASE_URL`이 필요하고, 지정하지 않으면 SQLite `./hr_ops.db`를 쓴다.
-worker는 `PYTHONPATH=apps/backend uv run python -m hr_ops.worker` 단발 처리다. 성공하면 `worker processed=<N>`을 출력한다. DB에 연결할 수 없거나 스키마가 없으면 고정 문구를 출력하고 exit 1로 끝난다.
+스키마는 `DATABASE_URL=<url> uv run alembic upgrade head`로 초기화한다. API·worker·alembic 모두 `DATABASE_URL`이 필수이며 기본값은 없다(F-021). 로컬 SQLite는 `sqlite:///./hr_ops.db`를 명시한다.
+API는 `DEMO_HR_TOKEN` 또는 `DEMO_PRINCIPALS`도 필수다. 없거나 비었거나 형식이 틀리면 변수 이름만 담은 고정 문구로 시작을 거부하고 값은 출력하지 않는다.
+worker는 `DATABASE_URL=<url> PYTHONPATH=apps/backend uv run python -m hr_ops.worker` 단발 처리다. 성공하면 `worker processed=<N>`을 출력한다. DB에 연결할 수 없거나 스키마가 없으면 고정 문구를 출력하고 exit 1로 끝난다.
 Compose는 --loop worker를 사용한다. mock worker receipt와 status는 한 DB 트랜잭션이다.
 DB 중단이면 커밋되지 않은 상태는 롤백된다. DB 복구 후 worker를 재시작한다.
+PostgreSQL 경로 smoke는 `python3 scripts/smoke_compose.py`로 실행한다(Docker 필요, 끝나면 `down -v`로 정리). Docker가 없으면 결과는 NOT RUN이다.
 외부 실행/재시도/backoff/DLQ는 아직 미구현이다. 미확인 외부 결과를 성공으로 바꾸지 않는다.
 
 ## 백업과 되돌리기

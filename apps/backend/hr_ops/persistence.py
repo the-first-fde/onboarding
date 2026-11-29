@@ -1,6 +1,8 @@
 import os
 from datetime import datetime, timezone
 from sqlalchemy import JSON, String, ForeignKey, UniqueConstraint, create_engine
+from sqlalchemy.exc import ArgumentError
+from .settings import ConfigError, require_database_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 class Base(DeclarativeBase):
@@ -55,7 +57,10 @@ class CaseAccess(Base):
     role: Mapped[str] = mapped_column(String(20))
 
 def database(url: str | None = None):
-    target = url or os.getenv("DATABASE_URL", "sqlite:///./hr_ops.db")
+    target = url if url is not None else require_database_url(os.environ)
     options = {"connect_args": {"check_same_thread": False}} if target.startswith("sqlite") else {}
-    engine = create_engine(target, **options)
+    try:
+        engine = create_engine(target, **options)
+    except ArgumentError:
+        raise ConfigError("invalid DATABASE_URL") from None
     return engine, sessionmaker(engine, expire_on_commit=False)
