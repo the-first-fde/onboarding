@@ -31,7 +31,7 @@ Feature ID는 GitHub Issue 기준(`[FEAT-NNN]` = `F-NNN`)이다. `legacy` 열은
 | F-025 | #40 | 없음 | - | - | - | 미착수 |
 | F-026 | #41 | 없음 | - | - | - | 미착수 |
 | F-027 | #42 | LF-002, LF-016 | Constitution/N-01~03, DP-01/02 | `specs/contracts/data-classification.md`, `policies/data-classification.json`, `specs/contracts/hire-confirmed-event*` | tests/privacy/test_data_classification.py, tests/test_handoff.py | 검증 완료(PR 리뷰 중). 검색·모델 실제 연결·자동 삭제는 deferred |
-| F-028 | #44 | LF-011 | Constitution/N-01~03 | `hr_ops/worker.py` | tests/test_handoff.py | 부분 구현: 단일 worker, lease·DLQ 없음 |
+| F-028 | #44 | LF-011 | Constitution/N-01~03 | `hr_ops/worker.py`, migration 0003 | tests/outbox/, tests/test_handoff.py | 구현(검토 대기): lease·SKIP LOCKED·fencing·backoff·DLQ·수신처 idempotency key. worker 전이 audit 미구현(F-043) |
 | F-029 | #45 | 없음 | - | - | - | 미착수 |
 | F-030 | #46 | LF-008 | DP-03/04/05 | - | - | 미착수 |
 | F-031 | #49 | 없음 | - | - | - | 미착수 |

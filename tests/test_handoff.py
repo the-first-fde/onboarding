@@ -111,6 +111,8 @@ def test_catalog_and_synthetic_replay():
     assert len([e for e in events if e['kind']=='HireConfirmedEvent' and e['observed_on']<='2026-08-10']) == 1
 
 def test_worker_receipt_failure_rolls_back_status(client, payload):
+    from datetime import datetime, timedelta, timezone
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
     client.post('/api/hire-confirmations', json=payload, headers=AUTH)
     engine = client.app.state.factory.kw['bind']
     def fail_receipt(conn, cursor, statement, parameters, context, executemany):
@@ -118,12 +120,17 @@ def test_worker_receipt_failure_rolls_back_status(client, payload):
             raise RuntimeError('synthetic receipt failure')
     sa_event.listen(engine, 'before_cursor_execute', fail_receipt)
     try:
-        with pytest.raises(RuntimeError, match='synthetic receipt failure'):
-            tick(client.app.state.factory)
+        assert tick(client.app.state.factory, now=now) == 0
     finally:
         sa_event.remove(engine, 'before_cursor_execute', fail_receipt)
     with client.app.state.factory() as s:
-        assert s.scalar(select(Outbox)).status == 'pending'
+        item = s.scalar(select(Outbox))
+        assert item.status == 'failed' and item.attempts == 1
+        assert item.next_attempt_at.replace(tzinfo=timezone.utc) == now + timedelta(seconds=2)
+        assert item.last_error == 'RuntimeError' and item.lease_until is None
     assert count(client, MockReceipt) == 0
-    assert tick(client.app.state.factory) == 1
+    assert tick(client.app.state.factory, now=now + timedelta(seconds=1)) == 0
+    assert tick(client.app.state.factory, now=now + timedelta(seconds=2)) == 1
+    with client.app.state.factory() as s:
+        assert s.scalar(select(Outbox)).status == 'succeeded'
     assert count(client, MockReceipt) == 1

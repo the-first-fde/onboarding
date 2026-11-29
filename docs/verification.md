@@ -194,3 +194,27 @@ G1~G2는 합성 데이터용 초기 수직 흐름만 구현했다. 56개 전체 
 | - | Smoke 소요 시간 | 20분 이내 | 로컬 약 40초(이미지 캐시 있음), CI job 37초 | PASS |
 | - | Gitleaks | no leaks | CI `verify`의 Gitleaks 단계 성공(로컬 바이너리 없음) | PASS |
 SQLite 테스트와 smoke 1회 왕복은 PostgreSQL 동시성 검증(F-028)을 대신하지 않는다. worker loop 서비스와 frontend 컨테이너는 smoke 대상이 아니다.
+
+## F-028 Transactional outbox·worker 내구성 · 2026-11-29 KST
+로컬 macOS, Docker. PostgreSQL 검증은 일회용 `pgvector/pgvector:pg16` 컨테이너(합성 자격, 127.0.0.1)에서 실행하고 종료했다. 시각은 `now`를 주입해 결정론적으로 판정했다.
+| AC | 케이스 | 예상 | 실제 | 결과 |
+|---|---|---|---|---|
+| F-028-AC-01 | 저장 경로 INSERT별 실패(handoff_event·onboarding_case·outbox·audit_record·case_access) | 500, 5개 테이블 0건, 재전송 시 정상 저장 | 일치 | PASS |
+| F-028-AC-01 | worker receipt INSERT 실패 | receipt 0, `failed`·attempts 1·next_attempt_at=T0+2s·`last_error`=클래스명 | 일치 | PASS |
+| F-028-AC-02 | 정상·중복·재시작(새 factory) | tick 1 → 0, receipt 1 | 일치 | PASS |
+| F-028-AC-02 | crash 후 lease 유효(T0+10s)/만료(T0+61s) | 0건 / 재처리 1건, attempts 2, receipt 1 | 일치 | PASS |
+| F-028-AC-02 | crash 5회 반복(poison) | `dead`·`LeaseExpired`, receipt 0, 이후 tick 0 | 일치(리뷰 MEDIUM 반영 후) | PASS |
+| F-028-AC-02 | stale worker fencing | 이전 claim의 complete/fail 무효, receipt 1 | 일치 | PASS |
+| F-028-AC-02 | backoff(T0+1s 0건, T0+2s 성공), 5회 실패 DLQ | `dead`, 이후 미처리, 예외 메시지 미저장 | 일치 | PASS |
+| F-028-AC-02 | 수신처 idempotency·`idempotency_key` 유일 | receipt 1 유지 / IntegrityError | 일치 | PASS |
+| F-028-AC-02 | `mode="notion"` | `RuntimeError`, SQL 0건 | 일치 | PASS |
+| F-028-AC-02 | migration(SQLite): 0002 데이터 → head → 0002 → head, ORM 일치 | backfill·왕복 성공 | 일치 | PASS |
+| F-028-AC-02 | migration(PostgreSQL 16): upgrade head → `alembic check` → downgrade 0002 → upgrade head | 차이 없음, 왕복 성공 | 일치 | PASS |
+| F-028-AC-02 | PostgreSQL `FOR UPDATE SKIP LOCKED`(`F028_POSTGRES_URL`) | 다른 세션이 잠근 행은 claim 0건, 해제 후 1건 | 일치 | PASS |
+| F-028-AC-02 | CI의 PostgreSQL 잠금 테스트 | env 없음으로 skip | skip | NOT RUN |
+| F-028-AC-03 | `uv run pytest -q` | 전체 통과 | 208 passed, 1 skipped(PostgreSQL 잠금, env 없음), 경고 2(기존 deprecation) | PASS |
+| F-028-AC-03 | compose smoke S1~S8(`--require-docker`) | 8/8 PASS | 8/8 PASS | PASS |
+| - | `npm run build`(frontend 변경 없음) | 빌드 성공 | 성공 | PASS |
+
+- 첫 smoke에서 S3·S4·S7이 FAIL이었다. 원인은 smoke가 `up --build api`로 api·migrate만 다시 빌드하고 worker는 `--no-deps`로 기존 이미지(변경 전 코드)를 쓰기 때문이었다. `docker compose build worker` 후 8/8 PASS. CI는 새 러너에서 이미지를 새로 빌드하므로 영향이 없다. smoke 스크립트 수정은 범위 밖이라 Issue 후보로 남긴다.
+- worker 상태 전이 audit, approval 재확인, 실제 adapter, 다중 프로세스 부하 검증은 하지 않았다(F-043·F-012·F-045·F-055).

@@ -1,6 +1,6 @@
 import os
 from datetime import datetime, timezone
-from sqlalchemy import JSON, String, ForeignKey, UniqueConstraint, create_engine
+from sqlalchemy import JSON, String, ForeignKey, UniqueConstraint, DateTime, Integer, Index, create_engine
 from sqlalchemy.exc import ArgumentError
 from .settings import ConfigError, require_database_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
@@ -26,15 +26,24 @@ class OnboardingCase(Base):
 
 class Outbox(Base):
     __tablename__ = "outbox"
+    __table_args__ = (Index("ix_outbox_status_next_attempt_at", "status", "next_attempt_at"),)
     tenant_id: Mapped[str] = mapped_column(String(80))
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    case_id: Mapped[str] = mapped_column(ForeignKey("onboarding_case.id"), unique=True)
-    action: Mapped[str] = mapped_column(String(80), default="mock-preparation-request")
+    case_id: Mapped[str] = mapped_column(ForeignKey("onboarding_case.id"))
+    action_type: Mapped[str] = mapped_column(String(80))
+    idempotency_key: Mapped[str] = mapped_column(String(200), unique=True)
+    approval_id: Mapped[str | None] = mapped_column(String(36))
     status: Mapped[str] = mapped_column(String(20), default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 class MockReceipt(Base):
     __tablename__ = "mock_receipt"
     outbox_id: Mapped[str] = mapped_column(ForeignKey("outbox.id"), primary_key=True)
+    idempotency_key: Mapped[str] = mapped_column(String(200), unique=True)
     result: Mapped[str] = mapped_column(String(100), default="mock-recorded-no-external-write")
 
 class AuditRecord(Base):
