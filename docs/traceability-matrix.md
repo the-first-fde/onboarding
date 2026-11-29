@@ -4,7 +4,7 @@ Feature ID는 GitHub Issue 기준(`[FEAT-NNN]` = `F-NNN`)이다. `legacy` 열은
 
 | Feature | Issue | legacy | 근거 | 계약/구현 | 검증 | 상태 |
 |---|---|---|---|---|---|---|
-| F-001 | #34 | LF-018 | Constitution/N-01~03 | `apps/`, `compose.yaml` | CI verify | scaffold |
+| F-001 | #34 | LF-018 | Constitution/N-01~03 | `apps/`, `compose.yaml`, `docs/scaffold-assessment.md` | tests/scaffold/, CI verify | 검증 완료(PR 리뷰 중), Compose NOT RUN |
 | F-002 | #37 | 없음 | - | - | - | 미착수 |
 | F-003 | #43 | LF-004 | DP-03/04/05 | - | - | 미착수 |
 | F-004 | #47 | LF-001 | DP-01/02 | - | - | 미착수 |
@@ -23,7 +23,7 @@ Feature ID는 GitHub Issue 기준(`[FEAT-NNN]` = `F-NNN`)이다. `legacy` 열은
 | F-017 | #76 | LF-008 | DP-03/04/05 | - | - | 미착수 |
 | F-018 | #83 | LF-006, LF-017 | Constitution/N-01~03, DP-03/04/05 | - | - | 미착수 |
 | F-019 | #21 | 없음 | - | `docs/feature-id-map.md` | docs/verification.md | 진행 중(#21) |
-| F-020 | #33 | 없음 | Constitution 2·3·5·9 | `specs/contracts/domain-contracts.md`, `hire-confirmed-event.md` | tests/contracts/ | 계약 확정(PR 리뷰 중) |
+| F-020 | #33 | 없음 | Constitution 2·3·5·9 | `specs/contracts/domain-contracts.md`, `hire-confirmed-event.md` | tests/contracts/ | 계약 확정 |
 | F-021 | #35 | LF-018 | Constitution/N-01~03 | `.github/workflows/ci.yml` | CI verify | scaffold |
 | F-022 | #36 | 없음 | - | - | - | 미착수 |
 | F-023 | #38 | LF-001 | DP-01/02 | - | - | 미착수 |

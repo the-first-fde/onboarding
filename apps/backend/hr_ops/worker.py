@@ -19,9 +19,16 @@ def tick(factory, mode: str = "mock") -> int:
     return count
 
 if __name__ == "__main__":
+    from sqlalchemy.exc import DBAPIError
+
     engine, factory = database()
     while True:
-        tick(factory, os.getenv("ADAPTER_MODE", "mock"))
+        try:
+            processed = tick(factory, os.getenv("ADAPTER_MODE", "mock"))
+        except DBAPIError:
+            print("worker failed: database unavailable or schema not initialized; run alembic upgrade head", file=sys.stderr)
+            sys.exit(1)
+        print(f"worker processed={processed}", flush=True)
         if "--loop" not in sys.argv:
             break
         time.sleep(2)
