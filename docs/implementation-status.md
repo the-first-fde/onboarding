@@ -1,7 +1,8 @@
 # 구현 상태
 | 구성 | 상태 | 한계 |
 |---|---|---|
-| Constitution/PRD/Architecture/18 features/plans/ADR | 초안 | G0 사람 검토 미완료 |
+| Constitution/PRD/Architecture/ADR | 초안 | G0 검토 중(F-019 PR). 목표 수치·업무 규칙은 미승인 |
+| Feature ID 대응표(`docs/feature-id-map.md`) | 작성 | 새 Feature Spec은 F-059 외 미작성. legacy 18개는 `specs/legacy/` |
 | HireConfirmedEvent Pydantic allowlist | 구현 | 합성 ID만, 실원천 adapter 없음 |
 | HR demo 승인 API와 audit hash | 구현 | SSO/RBAC/승인 만료·취소 없음 |
 | case + ON-01~03 + outbox transaction | 구현 | ON-04~56 생성/기한 엔진 없음 |

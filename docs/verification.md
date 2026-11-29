@@ -38,3 +38,17 @@ G1~G2는 합성 데이터용 초기 수직 흐름만 구현했다. 56개 전체 
 | GitHub 원본 조회(읽기 전용) | PASS | Organization Issue Field Priority 75/75 설정(P0 54·P1 18·P2 3), Project Priority 0/74 |
 | GitHub App 토큰 dry-run(`workflow_dispatch dry_run=true`) | NOT RUN | 사람 승인 필요. `issueFieldValues` 읽기 권한 확인 대상 |
 | 단일 Issue·전체 실제 동기화, Priority 누락 0 확인 | NOT RUN | 사람 승인과 Notion DB 속성 추가 필요 |
+
+## F-019 Feature ID 대응표·G0 검토 · 2026-11-29 KST
+문서 전용 변경. AC5는 이 표 자체로 충족한다. 검사 스크립트는 저장소 밖(세션 scratchpad)에서 실행했다.
+| AC | 케이스 | 예상 | 실제 | 결과 |
+|---|---|---|---|---|
+| F-019-AC1 | 정상: legacy AC 36개 대응 | 36/36 행, 빈 대응 0 | 36행, 빈 대응 0, 중복 행 0 | PASS |
+| F-019-AC1 | 거부: 대응 없는 AC | 사유 표기 | 대응 없음 0, Post-MVP 3·부분 1은 비고와 Q1~Q3에 기록 | PASS |
+| F-019-AC2 | 중복·누락: F-001~059 | 중복 0, 누락 0 | 중복 0, 누락 0(59행) | PASS |
+| F-019-AC2 | 정상: GitHub 메타데이터 일치 | Priority·Blocked by가 Issue와 일치 | 조직 Issue Field P0 38·P1 18·P2 3, Issue 본문 Priority·의존성 절, GraphQL `blockedBy` 관계를 각각 대조해 59건 불일치 0 | PASS |
+| F-019-AC3 | 이력 보존 | 37개 파일 rename으로 인식 | `git diff -M --name-status` R 37건, legacy AC 본문 diff 0 | PASS |
+| F-019-AC3 | 실패: 깨진 링크 | 0 | 상대 링크·legacy 내부 경로 56개 중 깨짐 0, 구 경로 잔존 참조 0 | PASS |
+| F-019-AC4 | 거부: 미승인 항목 확정 표기 | 사람 승인 근거 없는 항목은 `미승인` | 목표 수치·업무 규칙·P0 범위·제외 범위 `미승인`, 실행 순서 `승인`(세션 결정), 검토자 `확정`(Q2) | PASS |
+| - | `uv run pytest` | 코드 변경 없음 | 해당 없음 | N/A |
+| - | 독립 리뷰(별도 컨텍스트 문서 일관성) | CRITICAL/HIGH 0 | CRITICAL/HIGH 0, MEDIUM 2·LOW 3 모두 반영 | PASS |

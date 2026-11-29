@@ -22,7 +22,7 @@ Epic
 | Bug | 기존 기능의 결함 수정 | 관련 Feature ID를 본문에 적는다 |
 
 - Parent/Sub-issue는 작업 계층이다. Blocking Dependency(`Blocked by`)는 구현 선행 관계다. 둘을 섞지 않는다.
-- Feature ID의 기준은 Issue다. 로컬 legacy Spec(`specs/features/F-001.md`~`F-018.md`)과의 대응은 F-019(#21)에서 정한다.
+- Feature ID의 기준은 Issue다. legacy Spec(`specs/legacy/` LF-001~018)과의 대응은 `docs/feature-id-map.md`를 본다.
 
 ## 2. Fields
 | 정보 | 위치 | 비고 |

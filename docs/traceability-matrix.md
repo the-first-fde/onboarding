@@ -1,24 +1,65 @@
 # 추적성 매트릭스
 
-`F-001`~`F-018`은 legacy 로컬 번호다. GitHub Issue의 Feature ID(`[FEAT-NNN]` = `F-NNN`)와 번호가 같아도 다른 기능이며, 대응표는 F-019(#21)에서 정한다.
+Feature ID는 GitHub Issue 기준(`[FEAT-NNN]` = `F-NNN`)이다. `legacy` 열은 `specs/legacy/`의 구 로컬 명세이며 AC 단위 대응은 `docs/feature-id-map.md`를 본다. 상태는 2026-11-29 기준이고, 부분 구현은 해당 Feature의 AC 전체 충족을 뜻하지 않는다.
 
-| Feature | 근거 | 계약/구현 | 검증 | 상태 |
-|---|---|---|---|---|
-| [F-001](../specs/features/F-001.md) | DP-01/02 | 해당 feature/plan | 향후 AC1/AC2 평가 | 합성 계약만 |
-| [F-002](../specs/features/F-002.md) | DP-01/02 | hr_ops service/API | tests/test_handoff.py | 부분 구현 |
-| [F-003](../specs/features/F-003.md) | DP-01/02 | hr_ops service/API | tests/test_handoff.py | ON-01~03만 |
-| [F-004](../specs/features/F-004.md) | DP-03/04/05 | 해당 feature/plan | 향후 AC1/AC2 평가 | 설계 |
-| [F-005](../specs/features/F-005.md) | DP-03/04/05 | 해당 feature/plan | 향후 AC1/AC2 평가 | 정의만 |
-| [F-006](../specs/features/F-006.md) | DP-03/04/05 | 해당 feature/plan | 향후 AC1/AC2 평가 | 설계 |
-| [F-007](../specs/features/F-007.md) | DP-03/04/05 | 해당 feature/plan | 향후 AC1/AC2 평가 | 평가 계획 |
-| [F-008](../specs/features/F-008.md) | DP-03/04/05 | 해당 feature/plan | 향후 AC1/AC2 평가 | 설계 |
-| [F-009](../specs/features/F-009.md) | Constitution/N-01~03 | 해당 feature/plan | 향후 AC1/AC2 평가 | 경계만 |
-| [F-010](../specs/features/F-010.md) | Constitution/N-01~03 | 해당 feature/plan | 향후 AC1/AC2 평가 | 직접 demo 승인만 |
-| [F-011](../specs/features/F-011.md) | Constitution/N-01~03 | hr_ops service/API | tests/test_handoff.py | 단일 mock worker |
-| [F-012](../specs/features/F-012.md) | Constitution/N-01~03 | hr_ops service/API | tests/test_handoff.py | mock만 |
-| [F-013](../specs/features/F-013.md) | Constitution/N-01~03 | 해당 feature/plan | 향후 AC1/AC2 평가 | 명세만 |
-| [F-014](../specs/features/F-014.md) | Constitution/N-01~03 | 해당 feature/plan | 향후 AC1/AC2 평가 | 명세만 |
-| [F-015](../specs/features/F-015.md) | Constitution/N-01~03 | 해당 feature/plan | 향후 AC1/AC2 평가 | 초기 React 화면 |
-| [F-016](../specs/features/F-016.md) | Constitution/N-01~03 | hr_ops service/API | tests/test_handoff.py | 기본 audit만 |
-| [F-017](../specs/features/F-017.md) | Constitution/N-01~03 | 해당 feature/plan | tests/test_handoff.py | 기초 pytest/합성 replay |
-| [F-018](../specs/features/F-018.md) | Constitution/N-01~03 | 해당 feature/plan | 향후 AC1/AC2 평가 | scaffold |
+| Feature | Issue | legacy | 근거 | 계약/구현 | 검증 | 상태 |
+|---|---|---|---|---|---|---|
+| F-001 | #34 | LF-018 | Constitution/N-01~03 | `apps/`, `compose.yaml` | CI verify | scaffold |
+| F-002 | #37 | 없음 | - | - | - | 미착수 |
+| F-003 | #43 | LF-004 | DP-03/04/05 | - | - | 미착수 |
+| F-004 | #47 | LF-001 | DP-01/02 | - | - | 미착수 |
+| F-005 | #48 | 없음 | - | - | - | 미착수 |
+| F-006 | #53 | LF-002 | DP-01/02 | `hr_ops` contracts/service/api | tests/test_handoff.py | 부분 구현(legacy G1) |
+| F-007 | #54 | LF-002, LF-003 | DP-01/02 | `hr_ops` service/persistence | tests/test_handoff.py | 부분 구현: case+ON-01~03+outbox 원자 저장, 중복 409 |
+| F-008 | #57 | LF-003, LF-004, LF-005 | DP-01/02, DP-03/04/05 | `workflows/onboarding-v3.2.json` | tests/test_handoff.py | 정의만: 56 업무 catalog, 생성은 ON-01~03 |
+| F-009 | #58 | LF-004, LF-017 | Constitution/N-01~03, DP-03/04/05 | - | - | 미착수 |
+| F-010 | #62 | LF-006 | DP-03/04/05 | - | - | 미착수 |
+| F-011 | #66 | LF-009 | Constitution/N-01~03 | - | - | 미착수 |
+| F-012 | #67 | LF-010, LF-016 | Constitution/N-01~03 | - | - | 미착수 |
+| F-013 | #72 | LF-013 | Constitution/N-01~03 | - | - | 미착수 |
+| F-014 | #74 | LF-014 | Constitution/N-01~03 | - | - | 미착수 |
+| F-015 | #63 | LF-007 | DP-03/04/05 | - | - | 미착수 |
+| F-016 | #68 | LF-009 | Constitution/N-01~03 | - | - | 미착수 |
+| F-017 | #76 | LF-008 | DP-03/04/05 | - | - | 미착수 |
+| F-018 | #83 | LF-006, LF-017 | Constitution/N-01~03, DP-03/04/05 | - | - | 미착수 |
+| F-019 | #21 | 없음 | - | `docs/feature-id-map.md` | docs/verification.md | 진행 중(#21) |
+| F-020 | #33 | 없음 | - | `specs/contracts/`, ADR 0001·0002 | - | 초안 |
+| F-021 | #35 | LF-018 | Constitution/N-01~03 | `.github/workflows/ci.yml` | CI verify | scaffold |
+| F-022 | #36 | 없음 | - | - | - | 미착수 |
+| F-023 | #38 | LF-001 | DP-01/02 | - | - | 미착수 |
+| F-024 | #39 | LF-012 | Constitution/N-01~03 | `hr_ops/worker.py` mock | tests/test_handoff.py | 부분 구현: mock receipt, real adapter 차단 |
+| F-025 | #40 | 없음 | - | - | - | 미착수 |
+| F-026 | #41 | 없음 | - | - | - | 미착수 |
+| F-027 | #42 | LF-002, LF-016 | Constitution/N-01~03, DP-01/02 | `specs/contracts/hire-confirmed-event*` | tests/test_handoff.py | 부분 구현: handoff allowlist만 |
+| F-028 | #44 | LF-011 | Constitution/N-01~03 | `hr_ops/worker.py` | tests/test_handoff.py | 부분 구현: 단일 worker, lease·DLQ 없음 |
+| F-029 | #45 | 없음 | - | - | - | 미착수 |
+| F-030 | #46 | LF-008 | DP-03/04/05 | - | - | 미착수 |
+| F-031 | #49 | 없음 | - | - | - | 미착수 |
+| F-032 | #50 | 없음 | - | - | - | 미착수 |
+| F-033 | #51 | 없음 | - | - | - | 미착수 |
+| F-034 | #52 | 없음 | - | - | - | 미착수 |
+| F-035 | #55 | 없음 | - | - | - | 미착수 |
+| F-036 | #56 | 없음 | - | - | - | 미착수 |
+| F-037 | #59 | 없음 | - | - | - | 미착수 |
+| F-038 | #60 | LF-005 | DP-03/04/05 | - | - | 미착수 |
+| F-039 | #61 | 없음 | - | - | - | 미착수 |
+| F-040 | #64 | 없음 | - | - | - | 미착수 |
+| F-041 | #65 | 없음 | - | - | - | 미착수 |
+| F-042 | #73 | LF-006, LF-014 | Constitution/N-01~03, DP-03/04/05 | - | - | 미착수 |
+| F-043 | #69 | LF-009, LF-016 | Constitution/N-01~03 | - | - | 미착수 |
+| F-044 | #71 | 없음 | - | - | - | 미착수 |
+| F-045 | #70 | LF-010 | Constitution/N-01~03 | - | - | 미착수 |
+| F-046 | #75 | 없음 | - | - | - | 미착수 |
+| F-047 | #77 | LF-015 | Constitution/N-01~03 | `apps/frontend` | npm run build | 초기 화면: demo 토큰, 업무 3개 |
+| F-048 | #78 | LF-015 | Constitution/N-01~03 | - | - | 미착수 |
+| F-049 | #79 | LF-015 | Constitution/N-01~03 | - | - | 미착수 |
+| F-050 | #80 | 없음 | - | - | - | 미착수 |
+| F-051 | #81 | 없음 | - | - | - | 미착수 |
+| F-052 | #82 | 없음 | - | - | - | 미착수 |
+| F-053 | #84 | 없음 | - | - | - | 미착수 |
+| F-054 | #85 | 없음 | - | - | - | 미착수 |
+| F-055 | #86 | LF-011, LF-018 | Constitution/N-01~03 | - | - | 미착수 |
+| F-056 | #87 | LF-018 | Constitution/N-01~03 | - | - | 미착수 |
+| F-057 | #88 | LF-018 | Constitution/N-01~03 | - | - | 미착수 |
+| F-058 | #89 | 없음 | - | - | - | 미착수 |
+| F-059 | #90 | 없음 | - | `scripts/collaboration` | tests/collaboration | Done(#90) |
