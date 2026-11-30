@@ -1,1 +1,1 @@
-fixtures와 replay_events는 합성 ID·출처 참조만. raw HR/이메일/이력서를 복사하지 않는다. 실제 datapack replay import는 미구현.
+fixtures와 replay_events는 합성 ID·출처 참조만. raw HR/이메일/이력서를 복사하지 않는다. 데이터팩 import(F-002)는 `policies/datapack-sources.json`에 등록된 DP-03 체크리스트 양식만 검증·적재한다(`PYTHONPATH=apps/backend uv run python -m hr_ops.datapack <manifest> --tenant <id>`). 실제 데이터팩에 대한 실행과 replay import는 하지 않았다.

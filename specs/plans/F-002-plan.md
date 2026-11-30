@@ -1,5 +1,5 @@
 # F-002 Plan · 데이터팩 import 및 검증
-상태: Approved
+상태: Implemented
 파일 이름: `specs/plans/F-002-plan.md`. 작성 규칙은 `docs/development-workflow.md`의 One Plan·Six Steps를 따른다. 구현 코드는 쓰지 않는다(시그니처와 책임만).
 
 ## Metadata
@@ -133,6 +133,7 @@ pack 루트는 manifest 파일의 디렉터리다.
 제약:
 - `datapack_import`: unique `(tenant_id, source_ref, version, content_hash)`(`uq_datapack_import_content`)
 - `datapack_record`: unique `(import_id, record_key)`(`uq_datapack_record_key`)
+- `datapack_import`: 부분 유일 인덱스 `uq_datapack_import_accepted` `(tenant_id, source_ref, version)` WHERE `status='ACCEPTED'`(SQLite·PostgreSQL `*_where`). 동시 import에서도 같은 버전의 ACCEPTED가 2건이 되지 않게 한다. 위반(`IntegrityError`)은 `VersionConflict`로 바꾸고 전체 롤백한다.
 - downgrade는 두 테이블을 지운다.
 
 ### 중복·충돌
@@ -147,7 +148,7 @@ pack 루트는 manifest 파일의 디렉터리다.
 | 검증 | `validate_file(registry, forbidden: frozenset[str], entry: FileEntry, pack_root: Path) -> ValidationResult` | 1~6단계. DB가 없는 순수 함수다(파일 읽기만). `ValidationResult`는 status, content_hash, row_count, errors, records를 담는다 |
 | manifest | `load_manifest(path: Path) -> Manifest` | JSON·스키마 검증. 실패하면 `ManifestInvalid`이고, 메시지는 고정 문구(값 반사 없음)다 |
 | 서비스 | `import_pack(session, tenant_id: str, actor: str, manifest_path: Path, now: datetime) -> list[ImportReport]` | manifest의 파일별로 검증하고 중복을 판정한 뒤, import·record를 저장하고 commit한다. 예외가 나면 전체를 롤백한다 |
-| CLI | `main(argv: list[str] \| None = None) -> int` | `uv run python -m hr_ops.datapack <manifest> --tenant <id> [--actor <id>]`. `DATABASE_URL`은 기존 settings 방식으로 읽는다. 보고서 목록을 JSON으로 stdout에 출력한다. 종료 코드: 모두 ACCEPTED면 0, 하나라도 REJECTED·QUARANTINED면 2, manifest 오류·버전 충돌이면 1(고정 문구 stderr) |
+| CLI | `main(argv: list[str] \| None = None) -> int` | `PYTHONPATH=apps/backend uv run python -m hr_ops.datapack <manifest> --tenant <id> [--actor <id>]`. `DATABASE_URL`은 기존 settings 방식으로 읽는다. 보고서 목록을 JSON으로 stdout에 출력한다. 종료 코드: 모두 ACCEPTED면 0, 하나라도 REJECTED·QUARANTINED면 2, manifest 오류·버전 충돌이면 1(고정 문구 stderr) |
 
 - 로그는 `logging`으로 남긴다. 파일마다 `import_id`, `status`, `row_count`, `accepted_count`, `error_counts`만 기록한다.
 - tenant·actor 인자는 `^[A-Za-z0-9-]{1,80}$`로 검증한다.
@@ -208,6 +209,64 @@ pack 루트는 manifest 파일의 디렉터리다.
 
 ## Change Log
 - 2026-11-30: 최초 작성·승인.
+- 2026-11-30: 리뷰 반영(Claude). 동시 import 경합으로 같은 버전에 ACCEPTED가 2건 생길 수 있어 부분 유일 인덱스 `uq_datapack_import_accepted`를 추가했다. 계약 §2.8 충돌 규칙을 DB에서 강제하는 보강이라 범위는 바뀌지 않는다. CLI 명령은 README와 같이 `PYTHONPATH=apps/backend` 전제로 표기한다(Codex 질문에 대한 답).
 
 ## Implementation Log
 Codex가 작성한다: 변경 파일, 실행 명령과 PASS/FAIL, 질문, 모델 전환 기록.
+
+### 2026-11-30 Codex 실행 기록 — 중단
+- 상태: **미완료 / 모델 전환 필요**. Plan의 모든 AC별 테스트 케이스를 먼저 작성해야 하는 지시를 놓치고 일부 RED 테스트만 작성한 후 모델과 migration을 추가했다. AGENTS.md의 Model Switch 규칙에 따라 중단한다. 후속 담당자는 나머지 테스트를 먼저 작성하고 이어서 구현해야 한다.
+- 변경 파일: `tests/datapack/test_datapack_import.py` (일부 테스트), `apps/backend/hr_ops/persistence.py` (모델 2개), `migrations/versions/0005_datapack_import.py` (신규), 이 Implementation Log.
+- `uv run pytest tests/datapack/test_datapack_import.py -q`: **FAIL (RED)** — 아직 `hr_ops.datapack` 모듈이 없어 수집 단계에서 `ModuleNotFoundError` 발생.
+- `uv run pytest`: **NOT RUN**. migration 왕복·CLI·나머지 AC 검증: **NOT RUN**. 실제 데이터팩 실행: **NOT RUN**.
+- 질문: 없음. 구현 및 검증은 아직 완료되지 않았다.
+
+### 2026-11-30 모델 전환 (Claude 기록)
+- 전환: `gpt-6.1-terra` → `gpt-6.1-sol`
+- 사유: terra가 "Plan의 지시나 완료 조건을 놓쳤다" 조건을 Log에 기록하고 중단했다. 테스트를 일부만 작성했고 `hr_ops.datapack`이 없다.
+- 처리: terra의 미커밋 변경(일부 테스트, persistence 모델, 0005)은 그대로 두고 sol이 같은 Plan으로 이어서 진행한다.
+
+### 2026-11-30 Codex 후속 실행 기록
+- 상태: 코드 **implemented**, 합성 AC 검증 **PASS**. 단, 아래 CLI 실행 명령과 저장소 import 경로의 불일치가 남아 있어 최종 완료로 판단하지 않고 중단한다. Plan의 Scope·설계·정책·기존 테스트는 변경하지 않았다.
+- 기존 미커밋 모델 2개·migration·테스트를 보존하고 이어서 작업했다. 누락된 Test Plan 케이스를 먼저 추가하고 `hr_ops.datapack` 미구현으로 인한 RED를 확인한 뒤 구현했다.
+- 변경 파일:
+  - `apps/backend/hr_ops/datapack.py`: frozen manifest·registry·보고서 모델, fail-closed 정책 검증, 파일 검증 순서·민감 값 격리·원문 없는 오류, 정규 record 생성, manifest 단위 트랜잭션·재전송·충돌 판정, CLI.
+  - `apps/backend/hr_ops/persistence.py`: 이전 실행의 모델 2개를 그대로 사용·검증했다.
+  - `migrations/versions/0005_datapack_import.py`: 이전 실행의 0005를 그대로 사용·검증했다.
+  - `tests/datapack/test_datapack_import.py`: 기존 테스트를 유지하고 AC별 정상·거부·격리·정책 오류·경로·한도·재전송·tenant 격리·충돌 전체 롤백·flush 실패 복구·CLI·DB 연결 재생성 후 재전송 테스트를 추가했다.
+  - `tests/datapack/test_datapack_migration.py`: 0004 → head → check → 0004 → head → check 왕복.
+  - 이 Plan의 Implementation Log.
+- 실행 명령과 결과:
+  - `uv run pytest tests/datapack -q` (구현 전): **FAIL (RED)** — `hr_ops.datapack` 모듈 없음.
+  - `uv run pytest tests/datapack -q` (구현 후): **PASS**, 48 passed. migration 왕복과 `alembic check` 포함.
+  - `uv run pytest`: **PASS**, 263 passed, 1 skipped, 2 warnings. skipped는 기존 F-028 PostgreSQL 잠금 테스트이며 `F028_POSTGRES_URL` 미설정으로 **NOT RUN**이다. 경고는 기존 Starlette/httpx 및 Alembic 설정 deprecation이다.
+  - `uv run pytest tests/datapack/test_datapack_import.py -q`: **PASS**, 49 passed. 전체 테스트 수집 이후 추가한 재시작·행 오류 집계 테스트 2개도 포함한다.
+  - `apps/frontend`에서 `npm run build`: **PASS**. 프론트엔드 소스 변경 없음.
+  - `git diff --check`: **PASS**.
+  - `uv run python -m hr_ops.datapack --help`: **FAIL** — 저장소 루트의 기본 환경에서 `hr_ops`를 import할 수 없다. pytest는 `pyproject.toml`의 pythonpath 설정으로 실행된다.
+  - `PYTHONPATH=apps/backend uv run python -m hr_ops.datapack --help`: **PASS**. README의 기존 API·worker 명령도 동일한 PYTHONPATH 방식을 사용한다.
+- AC별 결과:
+  - F-002-AC-01: **PASS** — BOM/NFD 헤더·3개 정상 record·필수/ID/중복/실행 상태·헤더 오류·manifest·registry 검증, 코드별 집계.
+  - F-002-AC-02: **PASS** — 금지 헤더·민감 값·미등록/kind 불일치·루트 이탈·크기/행 수/인코딩; 거부·격리 record 0 및 marker의 보고서·DB import 행·로그·stdout 미노출.
+  - F-002-AC-03: **PASS** — 서비스/CLI 함수 합성 테스트·재전송·버전 충돌·manifest 전체 롤백·저장 실패 후 재실행·재시작·migration. 단, Plan에 적힌 환경 변수 없는 모듈 실행 명령은 위와 같이 **FAIL**이다.
+- 남은 질문: CLI 명령에 README와 같은 `PYTHONPATH=apps/backend` 전제를 명시할지, 별도 승인된 Scope에서 패키징을 변경할지 Claude/사람의 확인이 필요하다. `pyproject.toml`·문서 수정은 이번 Codex Scope 밖이므로 수행하지 않았다.
+- 실제 데이터팩·외부 API·운영 DB·메일 호출: **NOT RUN**. 실제 `FF_HR*` 폴더는 읽지 않았다. 모델 입력 경로: **N/A**.
+- commit·push·PR 생성·브랜치 변경·Issue/Project 변경·Done 전환: 수행하지 않았다. 최종 수용은 사람에게 남긴다.
+
+### 2026-11-30 Codex 리뷰 지적 1건 반영
+- 상태: **implemented / 검증 PASS**. Approved Plan의 리뷰 반영 Change Log·Design 제약과 사용자의 지시를 기준으로 수정했다. 최종 수용은 사람에게 남긴다.
+- 변경 파일:
+  - `apps/backend/hr_ops/persistence.py`: `DatapackImport`에 부분 유일 인덱스 `uq_datapack_import_accepted`를 추가했다. 키는 `(tenant_id, source_ref, version)`, 조건은 `status = 'ACCEPTED'`이며 `sqlite_where`·`postgresql_where`를 모두 지정했다.
+  - `migrations/versions/0005_datapack_import.py`: 모델과 같은 부분 유일 인덱스를 생성한다. downgrade 시 테이블과 함께 제거된다.
+  - `apps/backend/hr_ops/datapack.py`: `import_pack`에서 `IntegrityError`가 발생하면 manifest 전체를 rollback하고 고정 메시지의 `VersionConflict`로 변환한다. 원본 DB 예외는 노출하지 않는다.
+  - `tests/datapack/test_datapack_import.py`: F-002-AC-03 테스트를 추가했다. 기존 ACCEPTED 조회 결과를 비워 사전 검사를 우회하고 다른 hash의 ACCEPTED 삽입을 실제 DB 인덱스로 차단한다. 앞서 같은 manifest에서 flush한 다른 version의 import·record도 롤백되어 기존 두 테이블의 행 수와 import ID가 유지되는지 확인한다. SQLite·PostgreSQL DDL에 유일 키와 WHERE 조건이 포함되는지도 확인한다.
+  - `tests/datapack/test_datapack_migration.py`: F-002-AC-03 테스트를 추가했다. SQLite migration 후 인덱스 이름·unique·partial·열 순서·WHERE 조건을 확인하고, downgrade 제거·재upgrade 복원 및 양쪽 `alembic check`를 검증한다.
+  - 이 Implementation Log. 기존 테스트를 삭제하거나 약화하지 않았다. 사용자가 수정한 계약·Plan 본문은 보존했다.
+- 실행 명령과 결과:
+  - `uv run pytest tests/datapack -q -k 'accepted_index'` (수정 전): **FAIL (RED)**, 3 failed, 50 deselected. 기존 조회를 우회하면 충돌이 발생하지 않고, 모델·migration에 인덱스가 없는 것을 확인했다.
+  - `uv run pytest tests/datapack -q` (수정 후): **PASS**, 53 passed. SQLite migration 왕복·인덱스·`alembic check` 포함.
+  - `uv run pytest`: **PASS**, 268 passed, 1 skipped, 2 warnings. skipped는 기존 F-028 PostgreSQL 잠금 테스트로 `F028_POSTGRES_URL` 미설정에 따른 **NOT RUN**이다. 기존 Starlette/httpx·Alembic deprecation 경고 2개는 유지된다.
+  - `git diff --check`: **PASS**.
+- CLI 질문: **해결됨**. 승인된 Plan·README의 `PYTHONPATH=apps/backend` 전제를 따른다. 추가 코드·패키징 변경 없음.
+- 남은 질문: 없음. 실제 PostgreSQL DB 실행·동시 연결 경합 검증 및 실제 데이터팩 실행: **NOT RUN**. PostgreSQL 부분 인덱스는 DDL 컴파일만 검증했다. 프론트엔드 변경·빌드: 이번 리뷰 수정에서는 **N/A**(이전 실행의 빌드는 PASS).
+- commit·push·PR·브랜치·Issue/Project 변경 없음. 실제 HR 데이터·외부 API·운영 DB·메일 호출 없음.

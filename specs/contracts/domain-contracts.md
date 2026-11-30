@@ -203,7 +203,7 @@
 - 유일성:
   - `datapack_import`: `(tenant_id, source_ref, version, content_hash)`. 같은 입력을 재전송하면 기존 결과를 반환한다.
   - `datapack_record`: `(import_id, record_key)`
-- 같은 `(tenant_id, source_ref, version)`에 `ACCEPTED`가 있는데 content_hash가 다르면 충돌이다. 아무것도 바꾸지 않는다.
+- 같은 `(tenant_id, source_ref, version)`에 `ACCEPTED`가 있는데 content_hash가 다르면 충돌이다. 아무것도 바꾸지 않는다. `ACCEPTED`는 `(tenant_id, source_ref, version)`당 최대 1건이다(부분 유일 인덱스).
 - `errors`에는 행 번호·오류 코드·정규 열 키만 둔다. 셀 값·원본 헤더·경로 문자열은 저장하지 않는다(원칙 3).
 - `audit_record`는 `case_id`가 필수라서 import 감사에 쓰지 않는다. `datapack_import` 행이 import 감사를 맡는다. 통합은 F-043이 한다.
 - 소비: F-008이 `ACCEPTED` record를 catalog로 읽는다. record를 검색·모델에 연결하는 Feature는 `data-classification`에 분류를 추가한다.
