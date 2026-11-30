@@ -208,6 +208,27 @@
 - `audit_record`는 `case_id`가 필수라서 import 감사에 쓰지 않는다. `datapack_import` 행이 import 감사를 맡는다. 통합은 F-043이 한다.
 - 소비: F-008이 `ACCEPTED` record를 catalog로 읽는다. record를 검색·모델에 연결하는 Feature는 `data-classification`에 분류를 추가한다.
 
+### 2.9 source event (F-023)
+- 입력: `SourceObservation`(`extra="forbid"`). 원문·자유 텍스트·사람 이름·연락처 필드가 없다. 필드와 값 목록은 `specs/plans/F-023-plan.md` Design이 정한다.
+- `source_identity` 필수 필드: `id`, `tenant_id`, `source_system`, `source_id`, `canonical_id`, `created_at`
+  - `(tenant_id, source_system, source_id)`가 유일하다. 매핑은 만든 뒤 바뀌지 않는다.
+- `canonical_event` 필수 필드: `id`, `tenant_id`, `canonical_subject_id`, `event_type`, `occurred_on`(null 허용), `status`, `review_reason`(null 허용), `created_at`
+- `source_event` 필수 필드: `id`, `tenant_id`, `source_system`, `source_event_id`, `event_type`, `subject_source_id`, `channel_ref`(null 허용), `occurred_at`(null 허용), `observed_at`, `source_ref`, `payload_hash`, `canonical_event_id`, `recorded_at`
+  - `(tenant_id, source_system, source_event_id)`가 유일하다.
+  - 같은 키·같은 hash는 기존 결과를 반환하고, 다른 hash는 `SOURCE_EVENT_CONFLICT`로 거부하며 아무것도 바꾸지 않는다.
+- `source_event_alias`: `same_as`로 예고된 다른 채널의 사건 키 → `canonical_event_id`다. 도착 순서와 무관하게 병합하기 위해 둔다. `(tenant_id, source_system, source_event_id)`가 유일하다.
+- 상태: `NORMALIZED`, `NEEDS_REVIEW`(사유: `IDENTITY_CONFLICT`, `LINK_MISMATCH`, `POSSIBLE_DUPLICATE`). 생성 후 바꾸지 않는다. 해소 절차는 후속 Feature가 정한다.
+- 병합 규칙(2026-11-30 Product Owner 결정):
+  - 신원은 명시 링크(`subject_links`)로만 병합한다. 이름·이메일 등 속성으로 추정하지 않는다.
+  - 사건은 명시 링크(`same_as`)로만 병합한다. 링크 없이 다른 채널에서 같은 (canonical 지원자, event_type, occurred_on)이 오면 `POSSIBLE_DUPLICATE`로 둔다.
+- ATS 매핑이 없는 것은 오류나 검토 사유가 아니다(F-023-AC-02).
+- 관측 처리는 case·outbox·HireConfirmedEvent를 만들지 않는다(원칙 2).
+- `audit_record`는 쓰지 않는다. `source_event`의 `recorded_at`·`payload_hash`가 수집 기록이다.
+- 소비:
+  - F-024 adapter가 생산한다.
+  - F-004·F-010은 `NORMALIZED` canonical event를 읽는다. `NEEDS_REVIEW`는 제외하거나 검토 대상으로 표시한다.
+  - source ID를 검색·모델·로그에 연결하는 Feature는 `data-classification`에 분류(RESTRICTED)를 추가한다.
+
 ## 3. HireConfirmedEvent 경계
 상세 필드는 [hire-confirmed-event.md](hire-confirmed-event.md)를 본다. 필드 등급·보관·삭제·목적별 allowlist는 [data-classification.md](data-classification.md)(F-027)를 본다.
 
@@ -234,6 +255,7 @@
 | 0006 | F-010 | `evidence_record`, `task_evidence_link` |
 | 0007 | F-006 | `hire_confirmation` |
 | 0008 | F-012 | `action_proposal`, `approval` |
+| 0009 | F-023 | `source_identity`, `canonical_event`, `source_event`, `source_event_alias` |
 
 - `tenant_id`는 revision 순서에 의존하지 않게 한다.
   - 새 테이블을 만드는 migration(0003 이후)은 자기 테이블에 `tenant_id`(String(80), NOT NULL)를 직접 정의한다.
@@ -257,3 +279,4 @@
 - 2026-11-29: F-028 Plan 승인에 따라 outbox `last_error`, `mock_receipt.idempotency_key`, fencing 규칙을 추가했다. `action`→`action_type`, `case_id` 유일 제거를 반영했다.
 - 2026-11-29: F-003 Plan 승인에 따라 task 보조 필드(`review_reason`, `hold_from_status`)와 사람·시스템 전이 구분을 추가했다. 0004에서 `onboarding_case.tasks` JSON을 `task_instance`로 옮기고 컬럼을 제거한다. `audit_record`에 선택 필드 `from_status`·`to_status`·`policy_version`·`target_type`·`target_id`를 추가한다.
 - 2026-11-30: F-002 Plan 승인에 따라 §2.8 datapack 계약(`datapack_import`·`datapack_record`, 상태·유일성·충돌 규칙)을 추가했다. 0005 내용을 구체화했다.
+- 2026-11-30: F-023 Plan 승인에 따라 §2.9 source event 계약(`source_identity`·`canonical_event`·`source_event`·`source_event_alias`, 병합·충돌 규칙)을 추가하고 §4에 0009를 배정했다.

@@ -269,3 +269,24 @@ SQLite 테스트와 smoke 1회 왕복은 PostgreSQL 동시성 검증(F-028)을 �
 
 - 필수 열, 완료 값 거부, 1 MiB/1,000행 한도는 제품·기술 제안값이다(Spec Q1, Q2). 민감 값 패턴은 보조 검출이다(Q3).
 - 동시 import 경합은 부분 유일 인덱스로 막는다. 실제 병렬 실행 테스트는 하지 않았고, 인덱스 위반 경로만 검증했다.
+
+## F-023 Source Event·ID 정규화 · 2026-11-30 KST
+로컬 macOS, SQLite. 테스트 입력은 모두 합성 ID(`ATS-APP-001` 등)다.
+| AC | 케이스(합성 fixture) | 예상 | 실제 | 결과 |
+|---|---|---|---|---|
+| F-023-AC-01 | 같은 관측 2회 / 같은 ID·다른 `occurred_at` | duplicate=true, 행 변화 0 / `SourceEventConflict`, 변경 0 | 일치 | PASS |
+| F-023-AC-01 | 같은 관측, `observed_at`만 나중 | duplicate=true, 저장된 observed_at은 처음 값 | 일치(리뷰 지적 반영 후) | PASS |
+| F-023-AC-01 | ATS → `subject_links`·`same_as` 포함 Notion, 역순 도착 | canonical 지원자 1개, 사건 1개, source_event 2개 | 일치 | PASS |
+| F-023-AC-01 | 링크가 서로 다른 canonical을 가리킴(+`same_as`로 기존 사건 참조) | 새 사건 NEEDS_REVIEW(IDENTITY_CONFLICT), 기존 매핑·사건·alias 불변 | 일치 | PASS |
+| F-023-AC-01 | `same_as` 대상의 타입 불일치 / 링크 없는 다른 채널 같은 (지원자, 타입, 날짜) / 같은 채널 다른 ID | LINK_MISMATCH / POSSIBLE_DUPLICATE / 별개 NORMALIZED 2건 | 일치 | PASS |
+| F-023-AC-02 | NOTION·`PORTAL-A`, ATS 링크 없음, FINAL_RESULT_NOTIFIED | NORMALIZED, review_reason null, 원천 필드 보존, case·outbox·handoff_event 0건 | 일치 | PASS |
+| F-023-AC-03 | extra·금지 키, naive datetime, 잘못된 ID, `HIRE_CONFIRMED`, 같은 채널 링크, 링크 11개, 목록 중복 | ValidationError, marker 값 미반사, 저장 0 | 일치(9개 경우) | PASS |
+| F-023-AC-03 | tenant 격리 / flush 실패 주입 / 다른 세션 선커밋 후 재수집 | 별도 canonical / 4개 테이블 0행 / 중복 행 0 | 일치 | PASS |
+| F-023-AC-03 | migration(SQLite): upgrade head → downgrade 0005 → upgrade, `alembic check`, heads | 왕복 성공, 차이 없음, head `0009` 1개 | 일치 | PASS |
+| F-023-AC-03 | `uv run pytest -q` | 전체 통과 | 306 passed, 1 skipped(F-028 PostgreSQL 잠금, env 없음) | PASS |
+| - | PostgreSQL 동시성·migration | - | 실행 안 함 | NOT RUN |
+| - | `uv run ruff check .` | ruff가 프로젝트 의존성에 없음 | - | N/A |
+| - | `npm run build` | 프론트엔드 변경 없음 | - | N/A |
+
+- source_system·event_type 목록, 링크 상한 10, 의심 중복의 Asia/Seoul 날짜 기준은 제품 제안값이다(Spec Q1, Q2).
+- 신원·사건 병합 규칙은 2026-11-30 Product Owner 결정을 따른다.

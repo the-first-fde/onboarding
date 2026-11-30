@@ -124,3 +124,52 @@ class DatapackRecord(Base):
     import_id: Mapped[str] = mapped_column(ForeignKey('datapack_import.id'))
     record_key: Mapped[str] = mapped_column(String(80))
     payload: Mapped[dict] = mapped_column(JSON)
+
+class SourceIdentity(Base):
+    __tablename__ = 'source_identity'
+    __table_args__ = (UniqueConstraint('tenant_id', 'source_system', 'source_id', name='uq_source_identity_key'),
+                      Index('ix_source_identity_tenant_id_canonical_id', 'tenant_id', 'canonical_id'))
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(80))
+    source_system: Mapped[str] = mapped_column(String(20))
+    source_id: Mapped[str] = mapped_column(String(80))
+    canonical_id: Mapped[str] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+class CanonicalEvent(Base):
+    __tablename__ = 'canonical_event'
+    __table_args__ = (Index('ix_canonical_event_subject_type_date', 'tenant_id', 'canonical_subject_id', 'event_type', 'occurred_on'),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(80))
+    canonical_subject_id: Mapped[str] = mapped_column(String(36))
+    event_type: Mapped[str] = mapped_column(String(40))
+    occurred_on: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(20))
+    review_reason: Mapped[str | None] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+class SourceEvent(Base):
+    __tablename__ = 'source_event'
+    __table_args__ = (UniqueConstraint('tenant_id', 'source_system', 'source_event_id', name='uq_source_event_key'),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(80))
+    source_system: Mapped[str] = mapped_column(String(20))
+    source_event_id: Mapped[str] = mapped_column(String(80))
+    event_type: Mapped[str] = mapped_column(String(40))
+    subject_source_id: Mapped[str] = mapped_column(String(80))
+    channel_ref: Mapped[str | None] = mapped_column(String(80))
+    occurred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    source_ref: Mapped[str] = mapped_column(String(80))
+    payload_hash: Mapped[str] = mapped_column(String(64))
+    canonical_event_id: Mapped[str] = mapped_column(ForeignKey('canonical_event.id'))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+class SourceEventAlias(Base):
+    __tablename__ = 'source_event_alias'
+    __table_args__ = (UniqueConstraint('tenant_id', 'source_system', 'source_event_id', name='uq_source_event_alias_key'),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(80))
+    source_system: Mapped[str] = mapped_column(String(20))
+    source_event_id: Mapped[str] = mapped_column(String(80))
+    canonical_event_id: Mapped[str] = mapped_column(ForeignKey('canonical_event.id'))
