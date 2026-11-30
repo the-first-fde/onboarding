@@ -168,11 +168,11 @@ class ImportReport(FrozenModel):
 
 def load_manifest(path: Path) -> Manifest:
     try:
-        allowed_root = os.path.realpath(os.environ.get('DATAPACK_ROOT', os.getcwd()))
-        manifest_path = os.path.realpath(path)
-        if os.path.commonpath([allowed_root, manifest_path]) != allowed_root:
+        root = os.path.realpath(os.environ.get('DATAPACK_ROOT', os.getcwd()))
+        candidate = os.path.realpath(os.path.join(root, os.fspath(path)))
+        if candidate != root and not candidate.startswith(root + os.sep):
             raise ManifestInvalid()
-        with open(manifest_path, 'rb') as manifest_file:
+        with open(candidate, 'rb') as manifest_file:
             return Manifest.model_validate_json(manifest_file.read())
     except (OSError, ValueError, ValidationError):
         raise ManifestInvalid() from None
@@ -291,7 +291,8 @@ def import_pack(session: Session, tenant_id: str, actor: str, manifest_path: Pat
         if re.fullmatch(IDENTIFIER, tenant_id) is None or re.fullmatch(IDENTIFIER, actor) is None:
             raise ManifestInvalid()
         manifest = load_manifest(manifest_path)
-        manifest_path = Path(os.path.realpath(manifest_path))
+        manifest_root = os.path.realpath(os.environ.get('DATAPACK_ROOT', os.getcwd()))
+        manifest_path = Path(os.path.realpath(os.path.join(manifest_root, os.fspath(manifest_path))))
         registry = load_source_registry()
         try:
             classification = json.loads(CLASSIFICATION_PATH.read_text(encoding='utf-8'))

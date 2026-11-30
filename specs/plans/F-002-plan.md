@@ -212,6 +212,7 @@ manifest 허용 위치(재승인 2026-11-30): `import_pack`은 manifest 경로�
 
 ## Change Log
 - 2026-11-30: 최초 작성·승인.
+- 2026-11-30: Sonar가 `commonpath` 비교를 sanitizer로 인식하지 않아 검사 형태를 `realpath(join(root, path))` + `startswith(root + os.sep)`로 바꿨다. 허용 범위는 같다. 상대 경로는 `DATAPACK_ROOT` 기준으로 해석한다(미설정 시 cwd이므로 기존과 같다).
 - 2026-11-30: 재승인(사용자). PR #103에서 Sonar Quality Gate가 `pythonsecurity:S8707`(CLI 인자 manifest 경로) 1건으로 실패했다. manifest를 `DATAPACK_ROOT`(기본 cwd) 아래로 제한한다(보안 경계 변경).
 - 2026-11-30: 리뷰 반영(Claude). 동시 import 경합으로 같은 버전에 ACCEPTED가 2건 생길 수 있어 부분 유일 인덱스 `uq_datapack_import_accepted`를 추가했다. 계약 §2.8 충돌 규칙을 DB에서 강제하는 보강이라 범위는 바뀌지 않는다. CLI 명령은 README와 같이 `PYTHONPATH=apps/backend` 전제로 표기한다(Codex 질문에 대한 답).
 
@@ -288,4 +289,17 @@ Codex가 작성한다: 변경 파일, 실행 명령과 PASS/FAIL, 질문, 모델
   - `git diff --check`: **PASS**.
 - SonarCloud PR #103 재분석·Quality Gate: **NOT RUN**. 요청된 sanitizer 형태를 구현했지만 Sonar의 실제 판정은 아직 확인하지 않았다.
 - 남은 질문: 없음. 실제 데이터팩·외부 API·운영 DB·메일 호출: **NOT RUN**. 실제 `FF_HR*` 폴더는 읽지 않았다. 프론트엔드 변경·빌드: 이번 수정에서는 **N/A**.
+- commit·push·PR·브랜치·Issue/Project 변경 없음. 최종 수용은 사람에게 남긴다.
+
+### 2026-11-30 Codex Sonar S8707 후속 — 검사 패턴 변경
+- 상태: **implemented / 로컬 검증 PASS**. 사용자의 이번 명시적 수정 지시를 기준으로, 기존 manifest 허용 위치 정책을 유지하면서 검사 형태를 변경했다. Plan 본문의 상태·Design·Change Log와 기존 테스트는 수정하지 않았다.
+- 변경 파일:
+  - `apps/backend/hr_ops/datapack.py`: `load_manifest`에서 `root = realpath(DATAPACK_ROOT 또는 cwd)`, `candidate = realpath(join(root, fspath(path)))`로 경로를 만들고, `candidate != root and not candidate.startswith(root + os.sep)`이면 파일을 열기 전에 `ManifestInvalid`로 거부한다. 통과한 `candidate`만 `open`에 전달한다. 기존 commonpath 비교를 제거했다. `import_pack`의 pack 루트 계산에도 동일한 root 기준 경로 결합을 적용하여 manifest와 CSV가 같은 실제 디렉터리를 기준으로 처리되게 했다.
+  - 이 Implementation Log.
+- 실행 명령과 결과:
+  - `uv run pytest`: **PASS**, 285 passed, 1 skipped, 2 warnings. 기존 AC-02 manifest 경로 거부·파일 미열기·DB 0행·CLI exit 1 및 정상 경로 테스트를 변경 없이 통과했다. migration 왕복·`alembic check`도 포함한다.
+  - skipped: 기존 F-028 PostgreSQL 잠금 테스트는 `F028_POSTGRES_URL` 미설정으로 **NOT RUN**. 기존 Starlette/httpx·Alembic deprecation 경고 2개 유지.
+  - `git diff --check`: **PASS**.
+- SonarCloud 재분석·Quality Gate: **NOT RUN**. 사용자가 지정한 sanitizer 패턴을 적용했으며 실제 Sonar 판정은 아직 확인하지 않았다.
+- 남은 질문: 없음. 실제 데이터팩·외부 API·운영 DB·메일 호출: **NOT RUN**. 프론트엔드 변경·빌드: **N/A**.
 - commit·push·PR·브랜치·Issue/Project 변경 없음. 최종 수용은 사람에게 남긴다.
