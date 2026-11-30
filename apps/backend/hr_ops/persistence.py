@@ -1,6 +1,6 @@
 import os
 from datetime import date, datetime, timezone
-from sqlalchemy import JSON, String, ForeignKey, UniqueConstraint, DateTime, Date, Integer, Index, create_engine
+from sqlalchemy import JSON, String, ForeignKey, UniqueConstraint, DateTime, Date, Integer, Index, create_engine, text
 from sqlalchemy.exc import ArgumentError
 from .settings import ConfigError, require_database_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
@@ -92,3 +92,35 @@ def database(url: str | None = None):
     except ArgumentError:
         raise ConfigError("invalid DATABASE_URL") from None
     return engine, sessionmaker(engine, expire_on_commit=False)
+
+class DatapackImport(Base):
+    __tablename__ = 'datapack_import'
+    __table_args__ = (
+        UniqueConstraint('tenant_id', 'source_ref', 'version', 'content_hash', name='uq_datapack_import_content'),
+        Index('uq_datapack_import_accepted', 'tenant_id', 'source_ref', 'version', unique=True,
+              sqlite_where=text("status = 'ACCEPTED'"),
+              postgresql_where=text("status = 'ACCEPTED'")),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(80))
+    pack_id: Mapped[str] = mapped_column(String(80))
+    source_ref: Mapped[str] = mapped_column(String(80))
+    kind: Mapped[str] = mapped_column(String(80))
+    version: Mapped[str] = mapped_column(String(40))
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(20))
+    row_count: Mapped[int] = mapped_column(Integer)
+    accepted_count: Mapped[int] = mapped_column(Integer)
+    error_counts: Mapped[dict] = mapped_column(JSON)
+    errors: Mapped[list] = mapped_column(JSON)
+    actor: Mapped[str] = mapped_column(String(80))
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+class DatapackRecord(Base):
+    __tablename__ = 'datapack_record'
+    __table_args__ = (UniqueConstraint('import_id', 'record_key', name='uq_datapack_record_key'),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(80))
+    import_id: Mapped[str] = mapped_column(ForeignKey('datapack_import.id'))
+    record_key: Mapped[str] = mapped_column(String(80))
+    payload: Mapped[dict] = mapped_column(JSON)

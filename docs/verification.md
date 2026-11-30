@@ -243,3 +243,29 @@ SQLite 테스트와 smoke 1회 왕복은 PostgreSQL 동시성 검증(F-028)을 �
 - 시스템 전용 COMPLETED 경로에는 evidence 확인이 없다. 아직 호출하는 코드가 없고 F-010에서 확인을 추가한다(Plan R3).
 - 반영하지 않은 독립 리뷰 지적(M1, L1~L3)은 Plan Change Log에 적었다.
 
+
+## F-002 데이터팩 import 및 검증 · 2026-11-30 KST
+로컬 macOS. 테스트는 `tmp_path`에 만든 합성 manifest·CSV만 쓴다. PostgreSQL 검증은 일회용 `pgvector/pgvector:pg16` 컨테이너(합성 자격, 127.0.0.1)에서 실행하고 종료했다.
+| AC | 케이스(합성 fixture) | 예상 | 실제 | 결과 |
+|---|---|---|---|---|
+| F-002-AC-01 | DP-03 헤더 12열·3행, BOM·NFD 헤더 | ACCEPTED, record 3, 실행 상태 키 없음 | 일치 | PASS |
+| F-002-AC-01 | 필수 빈 값·`ON-1`·중복 ID·완료 값 | REJECTED, 코드별 1건, 행 번호 정확, record 0 | 일치 | PASS |
+| F-002-AC-01 | 헤더 누락·미지 열 2개·헤더 중복 | REJECTED, `HEADER_MISSING(column_key)`·`HEADER_UNKNOWN` 2건(원문 없음)·`HEADER_DUPLICATE` | 일치 | PASS |
+| F-002-AC-01 | manifest 추가 필드·빈 files·잘못된 JSON·중복 `(source_ref, version)`, registry 키·정규식 오류 | `ManifestInvalid` / `RegistryError`, DB 0행 | 일치 | PASS |
+| F-002-AC-02 | 금지 헤더(`salary`, `연봉`), 민감 값(이메일·전화·주민번호 형식) | QUARANTINED, record 0, marker가 보고서·DB import 행·caplog·stdout에 없음 | 일치 | PASS |
+| F-002-AC-02 | 미등록 `DP-99`·kind 불일치 | 파일을 열지 않고 QUARANTINED, content_hash null | 일치 | PASS |
+| F-002-AC-02 | `../`·절대 경로·루트 밖 symlink, 크기·행 한도, 비 UTF-8 | `PATH_OUTSIDE_PACK` / `FILE_TOO_LARGE` / `ENCODING_INVALID` | 일치 | PASS |
+| F-002-AC-02 | `DATAPACK_ROOT` 밖 manifest(`../`·절대 경로·root 밖 symlink), 미설정 시 cwd 기준 | 파일을 열기 전에 `ManifestInvalid`, DB 0행, CLI exit 1 / cwd 아래 정상 | 일치(Sonar S8707 대응, 재승인 후) | PASS |
+| F-002-AC-03 | 같은 manifest 재import, 새 연결로 재시작 후 재import | `duplicate=true`, 행 수 불변 | 일치 | PASS |
+| F-002-AC-03 | ACCEPTED 뒤 같은 version·다른 내용 / 조회를 우회한 부분 유일 인덱스 위반 | `VersionConflict`, manifest 전체 롤백, 행 수 불변 | 일치(리뷰 지적 반영 후) | PASS |
+| F-002-AC-03 | REJECTED 뒤 수정 재import, tenant 분리, record flush 실패 주입 | 새 ACCEPTED / tenant별 독립 / 두 테이블 0행 후 재실행 성공 | 일치 | PASS |
+| F-002-AC-03 | CLI 정상·거부·manifest 오류 | 종료 코드 0 / 2 / 1, stdout·stderr에 marker 없음 | 일치 | PASS |
+| F-002-AC-03 | CLI 수동 실행(`PYTHONPATH=apps/backend`, 임시 SQLite, 합성 1행) 2회 | ACCEPTED·exit 0, 2회차 같은 `import_id` | 일치 | PASS |
+| F-002-AC-03 | migration(SQLite): 0004 → head → check → 0004 → head → check | 인덱스 포함 왕복, 차이 없음 | 일치 | PASS |
+| F-002-AC-03 | migration(PostgreSQL 16): upgrade head → check → downgrade 0004 → upgrade head → check | 왕복 성공, 차이 없음, 부분 인덱스 `WHERE status='ACCEPTED'` 존재 | 일치 | PASS |
+| F-002-AC-03 | `uv run pytest -q` | 전체 통과 | 285 passed, 1 skipped(F-028 PostgreSQL 잠금, env 없음), 경고 2(기존 deprecation) | PASS |
+| - | 실제 데이터팩(DP-03) 실행 | - | 사용자 결정으로 실행 안 함 | NOT RUN |
+| - | `npm run build` | 프론트엔드 변경 없음 | - | N/A |
+
+- 필수 열, 완료 값 거부, 1 MiB/1,000행 한도는 제품·기술 제안값이다(Spec Q1, Q2). 민감 값 패턴은 보조 검출이다(Q3).
+- 동시 import 경합은 부분 유일 인덱스로 막는다. 실제 병렬 실행 테스트는 하지 않았고, 인덱스 위반 경로만 검증했다.

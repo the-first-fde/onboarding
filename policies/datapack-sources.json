@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "status": "product-proposal; required keys, execution-state rule and limits are unconfirmed (F-002 Q1, Q2)",
+  "limits": {"max_bytes": 1048576, "max_rows": 1000},
+  "sources": {
+    "DP-03": {"kind": "onboarding_checklist_template"}
+  },
+  "kinds": {
+    "onboarding_checklist_template": {
+      "format": "csv",
+      "id_key": "id",
+      "id_pattern": "^ON-\\d{2}$",
+      "columns": {
+        "항목ID": "id",
+        "단계": "stage",
+        "기준일": "due_rule",
+        "항목": "title",
+        "담당": "owner_role",
+        "함께": "collaborators",
+        "조건": "condition",
+        "완료 기준": "completion_criterion",
+        "안내 문서": "guide_doc",
+        "비고": "notes",
+        "완료": "completed",
+        "완료일": "completed_on"
+      },
+      "required": ["id", "stage", "title", "owner_role", "completion_criterion"],
+      "execution_state": ["completed", "completed_on"]
+    }
+  },
+  "forbidden_header_aliases": ["연봉", "처우", "보상", "면접 점수", "면접 기록", "레퍼런스", "이력서", "이름", "성명", "개인 이메일", "연락처", "전화번호", "주소", "주민등록번호"],
+  "sensitive_value_patterns": {
+    "email": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
+    "phone": "01[016789]-?\\d{3,4}-?\\d{4}",
+    "resident_registration_number": "\\d{6}-?[1-4]\\d{6}"
+  }
+}
