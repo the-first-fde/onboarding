@@ -26,7 +26,7 @@ Feature ID는 GitHub Issue 기준(`[FEAT-NNN]` = `F-NNN`)이다. `legacy` 열은
 | F-020 | #33 | 없음 | Constitution 2·3·5·9 | `specs/contracts/domain-contracts.md`, `hire-confirmed-event.md` | tests/contracts/ | 계약 확정 |
 | F-021 | #35 | LF-018 | Constitution/N-01~03 | `.github/workflows/ci.yml` | CI verify | scaffold |
 | F-022 | #36 | 없음 | Constitution 6, PRD 문제와 사용자 | `hr_ops/auth.py`, `service.scoped_cases`, migration 0002 | tests/auth/ | 검증 완료(PR 리뷰 중), PostgreSQL NOT RUN |
-| F-023 | #38 | LF-001 | DP-01/02 | - | - | 미착수 |
+| F-023 | #38 | LF-001 | DP-01/02 | `hr_ops/source_events.py`, migration 0009, `specs/contracts/domain-contracts.md` §2.9 | tests/source_events/ | 구현(검토 대기): 재수집 idempotency, 명시 링크 병합, 충돌·의심 중복 NEEDS_REVIEW, ATS 미등재 정상. adapter(F-024)·PostgreSQL 동시성 NOT RUN |
 | F-024 | #39 | LF-012 | Constitution/N-01~03 | `hr_ops/worker.py` mock | tests/test_handoff.py | 부분 구현: mock receipt, real adapter 차단 |
 | F-025 | #40 | 없음 | - | - | - | 미착수 |
 | F-026 | #41 | 없음 | - | - | - | 미착수 |

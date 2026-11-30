@@ -1,5 +1,5 @@
 # F-023 Plan · Source Event·ID 정규화
-상태: Approved
+상태: Implemented
 파일 이름: `specs/plans/F-023-plan.md`. 작성 규칙은 `docs/development-workflow.md`의 One Plan·Six Steps를 따른다. 구현 코드는 쓰지 않는다(시그니처와 책임만).
 
 ## Metadata
@@ -63,7 +63,7 @@ Pydantic 모델이고 `extra="forbid"`, frozen이다.
 - 검증 규칙(model_validator):
   - 링크의 `source_system`이 관측의 `source_system`과 같으면 거부한다.
   - 한 목록 안의 중복 키를 거부한다.
-- `payload_hash`는 `domain-contracts.md` §1 규칙을 따른다. `model_dump(mode="json")` + `sort_keys=True` + sha256이다.
+- `payload_hash`는 `domain-contracts.md` §1 규칙을 따른다. `model_dump(mode="json", exclude={"observed_at"})` + `sort_keys=True` + sha256이다. `observed_at`은 수집 시각이고 사건 내용이 아니라서 hash에서 뺀다. 재수집 때 발견 시각만 다르면 duplicate이고, 저장된 `observed_at`은 처음 발견한 시각으로 남는다(원칙 7).
 - 거부는 `ValidationError`다. 호출자에게 값·필드명을 반사하는 메시지를 만들지 않는다.
 
 ### 상태와 사유
@@ -123,7 +123,7 @@ Pydantic 모델이고 `extra="forbid"`, frozen이다.
 | `normalize_observation(session: Session, tenant_id: str, observation: SourceObservation) -> NormalizationResult` | 아래 1~4를 한 트랜잭션에서 수행하고 commit한다. 예외가 나면 rollback한다. `IntegrityError`(동시 재수집)가 나면 rollback 후 1단계만 다시 판정한다. 그래도 기존 행이 없으면 예외를 그대로 올린다 |
 | `_find_existing(session, tenant_id, observation, payload_hash) -> NormalizationResult \| None` | 1. `source_event`를 키로 조회한다. 같은 hash면 기존 결과를 `duplicate=True`로 반환한다. 다른 hash면 `SourceEventConflict`를 낸다. 쓰기는 하지 않는다 |
 | `_resolve_subject(session, tenant_id, observation) -> tuple[str, bool]` | 2. 자기 키(`source_system`, `subject_source_id`)와 `subject_links`의 기존 매핑을 조회한다. 서로 다른 canonical_id가 0개면 새 UUID를 만들고 모든 키를 매핑한다. 1개면 그 ID를 쓰고 매핑이 없는 키를 추가한다. 2개 이상이면 자기 키의 매핑(없으면 새 UUID를 만들어 자기 키만 매핑)을 쓰고 링크 키는 매핑하지 않는다. 반환값은 `(canonical_subject_id, identity_conflict)`이다 |
-| `_resolve_event(session, tenant_id, observation, canonical_subject_id, identity_conflict) -> CanonicalEvent` | 3. 후보를 모은다. 후보는 자기 키의 `source_event_alias`가 가리키는 canonical_event와 `same_as` 키의 기존 `source_event`·alias가 가리키는 canonical_event다. 후보가 하나이고 그 canonical_subject_id·event_type이 같으면 합류한다. 다르거나 후보가 둘 이상이면 새 canonical_event를 `NEEDS_REVIEW(LINK_MISMATCH)`로 만든다. 4. 후보가 없으면 같은 (tenant, canonical_subject_id, event_type, occurred_on)의 canonical_event 중 다른 `source_system`의 source_event가 붙은 것이 있는지 본다. 있으면 새 `NEEDS_REVIEW(POSSIBLE_DUPLICATE)`, 없으면 새 `NORMALIZED`다. occurred_on이 null이면 4단계 검사를 하지 않는다. `identity_conflict`이면 사유를 `IDENTITY_CONFLICT`로 덮는다. 끝으로 아직 `source_event`도 alias도 없는 `same_as` 키를 이 canonical_event로 alias에 기록한다 |
+| `_resolve_event(session, tenant_id, observation, canonical_subject_id, identity_conflict) -> CanonicalEvent` | 0. `identity_conflict`이면 3·4단계와 alias 기록을 하지 않는다. 기존 사건에 합류하지 않고, 기존 사건·alias를 바꾸지 않는다. 새 canonical_event를 `NEEDS_REVIEW(IDENTITY_CONFLICT)`로 만든다. 3. 후보를 모은다. 후보는 자기 키의 `source_event_alias`가 가리키는 canonical_event와 `same_as` 키의 기존 `source_event`·alias가 가리키는 canonical_event다. 후보가 하나이고 그 canonical_subject_id·event_type이 같으면 합류한다. 다르거나 후보가 둘 이상이면 새 canonical_event를 `NEEDS_REVIEW(LINK_MISMATCH)`로 만든다. 4. 후보가 없으면 같은 (tenant, canonical_subject_id, event_type, occurred_on)의 canonical_event 중 다른 `source_system`의 source_event가 붙은 것이 있는지 본다. 있으면 새 `NEEDS_REVIEW(POSSIBLE_DUPLICATE)`, 없으면 새 `NORMALIZED`다. occurred_on이 null이면 4단계 검사를 하지 않는다. 끝으로 아직 `source_event`도 alias도 없는 `same_as` 키를 이 canonical_event로 alias에 기록한다 |
 | `NormalizationResult`(Pydantic, frozen, `extra="forbid"`) | `source_event_id`(내부 PK), `canonical_event_id`, `canonical_subject_id`, `status`, `review_reason`, `duplicate` |
 | `SourceEventConflict(Exception)` | 고정 메시지 `SOURCE_EVENT_CONFLICT` |
 
@@ -150,10 +150,12 @@ fixture는 모두 합성 ID다(예: `ATS-APP-001`, `NTN-PAGE-001`). 테스트 �
 | AC | 케이스 | 입력(합성) | 기대 | 검증 방법 |
 |---|---|---|---|---|
 | F-023-AC-01 | 재수집 | 같은 ATS 관측 2회 | 두 번째 duplicate=True, 같은 ID 반환, 4개 테이블 행 수 변화 0 | integration(SQLite) |
+| F-023-AC-01 | 늦은 재수집 | 같은 관측, `observed_at`만 나중 | duplicate=True, 행 변화 0, 저장된 observed_at은 처음 값 | integration |
 | F-023-AC-01 | 링크 병합 정순 | ATS 관측 → `subject_links`·`same_as`로 ATS를 가리키는 Notion 관측 | canonical 지원자 1개, canonical_event 1개, source_event 2개, 둘 다 NORMALIZED | integration |
 | F-023-AC-01 | 링크 병합 역순 | Notion(링크 포함) 먼저 → ATS 관측 | 위와 같음(alias 경유) | integration |
 | F-023-AC-01 | 내용 충돌 | 같은 키, 다른 occurred_at | SourceEventConflict, 행·값 변화 0 | integration |
 | F-023-AC-01 | 신원 충돌 | ATS-A·NOTION-B가 각각 다른 canonical인 상태에서, MAIL 관측이 둘 다 링크 | IDENTITY_CONFLICT, 기존 매핑 불변, 링크 키 매핑 추가 0 | integration |
+| F-023-AC-01 | 신원 충돌 + same_as | 위 신원 충돌 관측이 `same_as`로 A의 기존 NORMALIZED 사건을 가리킴 | 기존 사건 상태·alias 불변, 새 canonical_event NEEDS_REVIEW(IDENTITY_CONFLICT) | integration |
 | F-023-AC-01 | 링크 불일치 | `same_as`가 다른 event_type의 사건을 가리킴 | 새 canonical_event NEEDS_REVIEW(LINK_MISMATCH) | integration |
 | F-023-AC-01 | 의심 중복 | 같은 canonical 지원자, 같은 타입·날짜, 다른 채널, `same_as` 없음 | 새 canonical_event NEEDS_REVIEW(POSSIBLE_DUPLICATE), 병합 0 | integration |
 | F-023-AC-01 | 같은 채널 별개 사건 | 같은 ATS, 다른 source_event_id, 같은 타입·날짜 | 별개 NORMALIZED 2건 | integration |
@@ -188,5 +190,26 @@ fixture는 모두 합성 ID다(예: `ATS-APP-001`, `NTN-PAGE-001`). 테스트 �
 
 ## Change Log
 - 2026-11-30: 최초 작성·승인.
+- 2026-11-30: Codex 질문에 답했다(Claude). 신원 충돌 관측이 `same_as`로 기존 사건에 합류할 수 있는 경우를 정했다. 이때 합류하지 않고 새 `NEEDS_REVIEW(IDENTITY_CONFLICT)` 사건을 만든다. alias도 기록하지 않는다. 승인 조건 D1("충돌 시 병합하지 않음")과 "생성 후 상태 불변"을 따른 명확화라 범위는 바뀌지 않는다. Test Plan에 해당 케이스를 추가했다.
+- 2026-11-30: 리뷰 반영(Claude). `payload_hash`에 `observed_at`이 포함되어 있었다. 이 때문에 나중에 재수집하면 발견 시각만 달라도 충돌로 거부되어 AC-01에 어긋났다. hash에서 `observed_at`을 빼고 처음 발견 시각을 보존하도록 했다. AC를 충족하기 위한 수정이라 범위는 바뀌지 않는다. Plan Verification의 `uv run ruff check .`는 ruff가 프로젝트 의존성에 없으므로 N/A로 둔다. 저장소 검증 명령은 `uv run pytest`다.
 
 ## Implementation Log
+
+### 2026-11-30 구현 착수 검토 (Codex)
+- 변경 파일: 이 Implementation Log만 수정. 기능 코드·테스트는 작성하지 않음.
+- 질문: 기존 canonical 사건에 합류할 수 있는 관측에서 `identity_conflict=True`이면 어떻게 처리해야 하는가? 예를 들어 자기 지원자 키가 canonical A에 매핑되고 `subject_links`가 A와 B를 가리키며 `same_as`가 A의 기존 `NORMALIZED` 사건을 가리키는 경우, `_resolve_event`는 일치하는 후보에 합류하도록 지시하지만 동시에 사유를 `IDENTITY_CONFLICT`로 덮으라고 한다. 기존 사건의 상태는 생성 후 바꿀 수 없고, Feature Spec은 해당 사건을 `NEEDS_REVIEW(IDENTITY_CONFLICT)`로 두도록 요구한다. 기존 사건을 변경하지 않고 새 검토 사건을 만들어야 하는지 명확한 결정이 필요하다.
+- 검증: `git status --short --branch`, `git worktree list`, Plan·Feature Spec·constitution·관련 계약 및 migration 목록 확인 PASS. `uv run pytest`, `uv run ruff check .`, migration 왕복 및 `alembic check` NOT RUN (명세 충돌로 구현 전 중단). PostgreSQL 동시성 NOT RUN (Plan 범위 밖).
+
+### 2026-11-30 구현 및 검증 (Codex)
+- 구현(implemented): `apps/backend/hr_ops/source_events.py`, `apps/backend/hr_ops/persistence.py`의 모델 4개, `migrations/versions/0009_source_event.py`. 신원 충돌 시 새 검토 사건만 만들고 alias는 추가하지 않는다.
+- 테스트: `tests/source_events/test_source_event_normalization.py`, `tests/source_events/test_source_event_migration.py`. 합성 입력으로 AC-01~03의 재수집·명시 링크·충돌·격리·rollback·동시 재수집·migration 왕복을 검증했다.
+- RED: `uv run pytest -q tests/source_events` FAIL (구현 전 모델 import 오류). 구현 후 같은 명령 PASS (20 passed). 중간 테스트에서 SQLite 쓰기 잠금과 테스트 데이터 격리 문제가 발생하여 선행 커밋 시점과 시나리오를 수정했다.
+- 전체 검증: `uv run pytest -q` PASS (305 passed, 1 skipped). 임시 SQLite `uv run alembic upgrade head` 및 `uv run alembic check` PASS; downgrade 0005와 재업그레이드는 테스트에서 PASS.
+- `uv run ruff check .` NOT RUN (ruff 실행 파일이 없음; 명령 실행 실패). `uv run --offline --with ruff ruff check .`도 캐시 부재로 실행 불가. 프론트엔드 변경 없음: build N/A. PostgreSQL 동시성 실측 NOT RUN (Plan 범위 밖).
+- 남은 질문: 없음. 최종 승인·머지는 사람이 수행한다.
+
+### 2026-11-30 늦은 재수집 리뷰 수정 (Codex)
+- 변경 파일: `apps/backend/hr_ops/source_events.py`, `tests/source_events/test_source_event_normalization.py`, 이 Implementation Log. `observed_at`을 payload hash에서 제외하고 최초 관측 시각은 보존한다.
+- RED: `uv run pytest -q tests/source_events/test_source_event_normalization.py::test_F_023_AC_01_late_replay_preserves_first_observation` FAIL (변경 전 `SOURCE_EVENT_CONFLICT` 재현).
+- GREEN: `uv run pytest -q` PASS (306 passed, 1 skipped, 9 warnings). 늦은 재수집 시 duplicate, 동일 ID, 행 수 불변 및 최초 `observed_at` 보존을 확인했다.
+- `ruff` N/A (Change Log 및 사용자 지시). 남은 질문 없음.
