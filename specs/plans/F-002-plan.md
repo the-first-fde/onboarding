@@ -59,6 +59,8 @@ manifest(JSON 파일). Pydantic 모델이며 `extra="forbid"`, frozen이다.
 
 pack 루트는 manifest 파일의 디렉터리다.
 
+manifest 허용 위치(재승인 2026-11-30): `import_pack`은 manifest 경로를 읽기 전에 `resolve()`한다. 결과가 `DATAPACK_ROOT` 환경변수(없으면 현재 작업 디렉터리)를 `resolve()`한 경로 아래가 아니면 `ManifestInvalid`로 거부하고 파일을 열지 않는다(CLI exit 1). 경로 검사는 정규화된 문자열 비교(`os.path.realpath` + `os.path.commonpath`)로 하여 Sonar `pythonsecurity:S8707`(Path Traversal)이 sanitizer로 인식하게 한다.
+
 ### 파일 검증 순서
 결정론적 순서이고, 파일 하나 안에서 all-or-nothing이다.
 1. `source_ref`가 registry에 없으면 `SOURCE_UNREGISTERED`, 등록된 kind와 다르면 `KIND_MISMATCH`다. 둘 다 파일을 열지 않고 `QUARANTINED`로 둔다.
@@ -178,6 +180,7 @@ pack 루트는 manifest 파일의 디렉터리다.
 | F-002-AC-02 | 민감 값 | 셀 이메일·전화·주민번호 형식(합성) | QUARANTINED, `SENSITIVE_VALUE(column_key)`, marker 미노출 | integration |
 | F-002-AC-02 | 미등록 원천 | `DP-99` / DP-03 + 다른 kind | QUARANTINED, content_hash null, 파일 열지 않음(존재하지 않는 경로로 확인) | unit |
 | F-002-AC-02 | 경로 | `../x.csv`, 절대 경로, 루트 밖 symlink | REJECTED `PATH_OUTSIDE_PACK` | unit |
+| F-002-AC-02 | manifest 위치 | `DATAPACK_ROOT` 밖 manifest(`../`, 절대 경로, root 밖 symlink) / 환경변수 없음 + cwd 아래 | `ManifestInvalid`·DB 0행·CLI exit 1 / 정상 | unit·integration |
 | F-002-AC-02 | 크기·인코딩 | 한도를 낮춘 registry, 비 UTF-8 바이트 | `FILE_TOO_LARGE`, `ENCODING_INVALID` | unit |
 | F-002-AC-03 | 재전송 | 같은 manifest 2회 | 2회차 `duplicate=true`, import·record 행 수 불변 | integration |
 | F-002-AC-03 | 충돌 | ACCEPTED 뒤 같은 version·다른 내용 | `VersionConflict`, 행 수 불변 | integration |
@@ -209,6 +212,7 @@ pack 루트는 manifest 파일의 디렉터리다.
 
 ## Change Log
 - 2026-11-30: 최초 작성·승인.
+- 2026-11-30: 재승인(사용자). PR #103에서 Sonar Quality Gate가 `pythonsecurity:S8707`(CLI 인자 manifest 경로) 1건으로 실패했다. manifest를 `DATAPACK_ROOT`(기본 cwd) 아래로 제한한다(보안 경계 변경).
 - 2026-11-30: 리뷰 반영(Claude). 동시 import 경합으로 같은 버전에 ACCEPTED가 2건 생길 수 있어 부분 유일 인덱스 `uq_datapack_import_accepted`를 추가했다. 계약 §2.8 충돌 규칙을 DB에서 강제하는 보강이라 범위는 바뀌지 않는다. CLI 명령은 README와 같이 `PYTHONPATH=apps/backend` 전제로 표기한다(Codex 질문에 대한 답).
 
 ## Implementation Log
@@ -270,3 +274,18 @@ Codex가 작성한다: 변경 파일, 실행 명령과 PASS/FAIL, 질문, 모델
 - CLI 질문: **해결됨**. 승인된 Plan·README의 `PYTHONPATH=apps/backend` 전제를 따른다. 추가 코드·패키징 변경 없음.
 - 남은 질문: 없음. 실제 PostgreSQL DB 실행·동시 연결 경합 검증 및 실제 데이터팩 실행: **NOT RUN**. PostgreSQL 부분 인덱스는 DDL 컴파일만 검증했다. 프론트엔드 변경·빌드: 이번 리뷰 수정에서는 **N/A**(이전 실행의 빌드는 PASS).
 - commit·push·PR·브랜치·Issue/Project 변경 없음. 실제 HR 데이터·외부 API·운영 DB·메일 호출 없음.
+
+### 2026-11-30 Codex Sonar S8707 대응 — manifest 허용 위치
+- 상태: **implemented / 로컬 검증 PASS**. 재승인된 Design 입력 절·Change Log·F-002-AC-02 manifest 위치 Test Plan과 사용자 지시를 기준으로 수정했다.
+- 변경 파일:
+  - `apps/backend/hr_ops/datapack.py`: `load_manifest`에서 `DATAPACK_ROOT`(미설정 시 cwd)와 입력 경로를 `os.path.realpath`로 정규화하고 `os.path.commonpath`로 포함 관계를 검사한다. 밖이면 파일을 열기 전에 고정 메시지의 `ManifestInvalid`를 발생시킨다. 검사를 통과한 정규화 문자열만 `open`에 전달한다. 직접 로더 호출과 서비스·CLI 경로 모두 같은 검사를 거친다. `import_pack`의 pack 루트도 실제 manifest 경로의 디렉터리를 사용한다.
+  - `tests/datapack/test_datapack_import.py`: 기존 `setup_pack` fixture에서 monkeypatch로 `DATAPACK_ROOT=tmp_path`를 지정했다. 기존 검증은 유지하고 AC-02 manifest 위치 테스트 17개를 추가했다. 루트 밖 `../`·절대 경로·symlink·같은 접두사의 형제 디렉터리를 로더·서비스·CLI에서 거부하는지 확인한다. `builtins.open`과 `Path.open`이 호출되지 않는지, DB 두 테이블이 0행인지, CLI exit 1·고정 stderr인지 검증한다. 환경변수 없는 cwd 아래 상대/절대 경로 허용·cwd 밖 거부·정규화된 루트 및 내부 manifest symlink 허용도 확인한다.
+  - 이 Implementation Log. 사용자가 변경한 Feature Spec·Plan 본문은 보존했고, `tests/datapack` 밖 기존 테스트와 기타 파일은 수정하지 않았다.
+- TDD 및 실행 명령:
+  - `uv run pytest tests/datapack/test_datapack_import.py -q -k manifest_location` (구현 전): **FAIL (RED)**, 14 failed, 3 passed, 51 deselected. 외부 manifest 읽기 시도·기본 cwd 이탈 허용·symlink pack 루트 처리를 확인했다.
+  - `uv run pytest tests/datapack -q` (구현 후): **PASS**, 70 passed. 기존 AC 및 migration 왕복·`alembic check` 포함.
+  - `uv run pytest`: **PASS**, 285 passed, 1 skipped, 2 warnings. 기존 F-028 PostgreSQL 잠금 테스트는 `F028_POSTGRES_URL` 미설정으로 **NOT RUN**이며 Starlette/httpx·Alembic deprecation 경고 2개는 유지된다.
+  - `git diff --check`: **PASS**.
+- SonarCloud PR #103 재분석·Quality Gate: **NOT RUN**. 요청된 sanitizer 형태를 구현했지만 Sonar의 실제 판정은 아직 확인하지 않았다.
+- 남은 질문: 없음. 실제 데이터팩·외부 API·운영 DB·메일 호출: **NOT RUN**. 실제 `FF_HR*` 폴더는 읽지 않았다. 프론트엔드 변경·빌드: 이번 수정에서는 **N/A**.
+- commit·push·PR·브랜치·Issue/Project 변경 없음. 최종 수용은 사람에게 남긴다.

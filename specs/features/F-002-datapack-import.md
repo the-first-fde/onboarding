@@ -15,6 +15,7 @@
 PRD의 목표는 근거 없는 업무 생성 0건이다. 현재 ON-01~56 정의(`workflows/onboarding-v3.2.json`)는 수동으로 정규화한 것이고, 출처·버전·필수 필드·중복을 검증하는 경로가 없다(원칙 1, 8). 후속 Feature들(F-008 catalog 적재, F-023 Source Event 정규화, F-013 wiki 검수)도 검증된 원천 입력을 전제로 한다. 민감 필드나 미확인 원천은 업무와 모델 입력에 들어가기 전에 막아야 한다(원칙 3, D6).
 
 ## Requirements
+- THE SYSTEM SHALL manifest를 `DATAPACK_ROOT`(없으면 현재 작업 디렉터리) 아래에서만 읽는다. 밖이면 열지 않고 거부한다.
 - THE SYSTEM SHALL `policies/datapack-sources.json`에 등록된 `source_ref`·kind만 읽는다. 미등록 원천은 파일을 열지 않고 격리한다.
 - THE SYSTEM SHALL kind 스키마(헤더 매핑, 필수 키, ID 패턴, 실행 상태 열)로 헤더와 각 행을 결정론적으로 검증한다.
 - THE SYSTEM SHALL 파일 단위 all-or-nothing으로 적재한다. 오류가 하나도 없는 파일만 `ACCEPTED`로 두고 record를 저장한다.
@@ -24,7 +25,7 @@ PRD의 목표는 근거 없는 업무 생성 0건이다. 현재 ON-01~56 정의(
 
 ## Acceptance Criteria
 - F-002-AC-01: WHEN synthetic 데이터팩을 적재하면 THE SYSTEM SHALL manifest 스키마·등록 출처·버전·헤더·필수 필드·ID 형식·중복 ID를 검증하고, 행별 오류 수를 코드별로 보고한다. 오류가 없는 파일만 `ACCEPTED`이고 record 수가 행 수와 같다.
-- F-002-AC-02: IF 금지 헤더·민감 값 패턴·미등록 원천·pack 루트 밖 경로가 있으면 THEN THE SYSTEM SHALL 해당 파일을 `QUARANTINED` 또는 `REJECTED`로 두고 record를 0건 저장한다. 셀 원문은 보고서·로그·stdout·DB에 전달하지 않는다.
+- F-002-AC-02: IF 금지 헤더·민감 값 패턴·미등록 원천·pack 루트 밖 경로·`DATAPACK_ROOT` 밖 manifest가 있으면 THEN THE SYSTEM SHALL 해당 파일을 `QUARANTINED` 또는 `REJECTED`로 두고 record를 0건 저장한다. 셀 원문은 보고서·로그·stdout·DB에 전달하지 않는다.
 - F-002-AC-03: WHEN 정상·거부·중복·실패 경계를 합성 fixture로 검증하면 THE SYSTEM SHALL 예상/실제 결과와 PASS/FAIL/NOT RUN을 기록한다. 같은 입력을 재import하면 추가 행이 0건이다. 같은 버전에 다른 내용이 오면 변경 0건으로 거부한다. 저장 중 실패하면 롤백한다. 미검증 결과는 성공으로 표시하지 않는다.
 
 ## Do Not Touch

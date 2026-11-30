@@ -255,6 +255,7 @@ SQLite 테스트와 smoke 1회 왕복은 PostgreSQL 동시성 검증(F-028)을 �
 | F-002-AC-02 | 금지 헤더(`salary`, `연봉`), 민감 값(이메일·전화·주민번호 형식) | QUARANTINED, record 0, marker가 보고서·DB import 행·caplog·stdout에 없음 | 일치 | PASS |
 | F-002-AC-02 | 미등록 `DP-99`·kind 불일치 | 파일을 열지 않고 QUARANTINED, content_hash null | 일치 | PASS |
 | F-002-AC-02 | `../`·절대 경로·루트 밖 symlink, 크기·행 한도, 비 UTF-8 | `PATH_OUTSIDE_PACK` / `FILE_TOO_LARGE` / `ENCODING_INVALID` | 일치 | PASS |
+| F-002-AC-02 | `DATAPACK_ROOT` 밖 manifest(`../`·절대 경로·root 밖 symlink), 미설정 시 cwd 기준 | 파일을 열기 전에 `ManifestInvalid`, DB 0행, CLI exit 1 / cwd 아래 정상 | 일치(Sonar S8707 대응, 재승인 후) | PASS |
 | F-002-AC-03 | 같은 manifest 재import, 새 연결로 재시작 후 재import | `duplicate=true`, 행 수 불변 | 일치 | PASS |
 | F-002-AC-03 | ACCEPTED 뒤 같은 version·다른 내용 / 조회를 우회한 부분 유일 인덱스 위반 | `VersionConflict`, manifest 전체 롤백, 행 수 불변 | 일치(리뷰 지적 반영 후) | PASS |
 | F-002-AC-03 | REJECTED 뒤 수정 재import, tenant 분리, record flush 실패 주입 | 새 ACCEPTED / tenant별 독립 / 두 테이블 0행 후 재실행 성공 | 일치 | PASS |
@@ -262,7 +263,7 @@ SQLite 테스트와 smoke 1회 왕복은 PostgreSQL 동시성 검증(F-028)을 �
 | F-002-AC-03 | CLI 수동 실행(`PYTHONPATH=apps/backend`, 임시 SQLite, 합성 1행) 2회 | ACCEPTED·exit 0, 2회차 같은 `import_id` | 일치 | PASS |
 | F-002-AC-03 | migration(SQLite): 0004 → head → check → 0004 → head → check | 인덱스 포함 왕복, 차이 없음 | 일치 | PASS |
 | F-002-AC-03 | migration(PostgreSQL 16): upgrade head → check → downgrade 0004 → upgrade head → check | 왕복 성공, 차이 없음, 부분 인덱스 `WHERE status='ACCEPTED'` 존재 | 일치 | PASS |
-| F-002-AC-03 | `uv run pytest -q` | 전체 통과 | 268 passed, 1 skipped(F-028 PostgreSQL 잠금, env 없음), 경고 2(기존 deprecation) | PASS |
+| F-002-AC-03 | `uv run pytest -q` | 전체 통과 | 285 passed, 1 skipped(F-028 PostgreSQL 잠금, env 없음), 경고 2(기존 deprecation) | PASS |
 | - | 실제 데이터팩(DP-03) 실행 | - | 사용자 결정으로 실행 안 함 | NOT RUN |
 | - | `npm run build` | 프론트엔드 변경 없음 | - | N/A |
 

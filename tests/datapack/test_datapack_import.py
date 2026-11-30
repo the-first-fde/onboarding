@@ -13,7 +13,8 @@ HEAD = '항목ID,단계,기준일,항목,담당,함께,조건,완료 기준,안�
 ROW = 'ON-01,시작,,업무,HR,,,기준,,, ,\n'
 
 @pytest.fixture
-def setup_pack(tmp_path):
+def setup_pack(tmp_path, monkeypatch):
+    monkeypatch.setenv('DATAPACK_ROOT', str(tmp_path))
     csv = tmp_path / 'a.csv'
     csv.write_text(HEAD + ROW, encoding='utf-8-sig')
     manifest = tmp_path / 'manifest.json'
@@ -394,3 +395,80 @@ def test_F_002_AC_03_accepted_index_dialects():
         assert 'CREATE UNIQUE INDEX uq_datapack_import_accepted' in ddl
         assert '(tenant_id, source_ref, version)' in ddl
         assert "WHERE status = 'ACCEPTED'" in ddl
+
+
+@pytest.mark.parametrize('mode', ['parent', 'absolute', 'symlink', 'prefix'])
+@pytest.mark.parametrize('entrypoint', ['loader', 'service', 'cli'])
+def test_F_002_AC_02_manifest_location_rejected_before_open(
+        setup_pack, monkeypatch, capsys, mode, entrypoint):
+    from unittest.mock import patch
+
+    root, csv_path, manifest, session = setup_pack
+    allowed = root / 'allowed'
+    allowed.mkdir()
+    outside = root / ('allowed-sibling' if mode == 'prefix' else 'outside')
+    outside.mkdir()
+    target = outside / 'manifest.json'
+    target.write_bytes(manifest.read_bytes())
+    (outside / 'a.csv').write_bytes(csv_path.read_bytes())
+    monkeypatch.setenv('DATAPACK_ROOT', str(allowed))
+    candidate = target
+    if mode == 'parent':
+        monkeypatch.chdir(allowed)
+        candidate = Path('../outside/manifest.json')
+    elif mode == 'symlink':
+        candidate = allowed / 'manifest.json'
+        candidate.symlink_to(target)
+    engine = create_engine(f'sqlite:///{root / "location.db"}')
+    Base.metadata.create_all(engine)
+    monkeypatch.setenv('DATABASE_URL', str(engine.url))
+    try:
+        with patch('builtins.open', side_effect=AssertionError('manifest must not be opened')) as builtin_open, \
+                patch.object(Path, 'open', side_effect=AssertionError('manifest must not be opened')) as path_open:
+            if entrypoint == 'cli':
+                assert main([str(candidate), '--tenant', 'tenant']) == 1
+                captured = capsys.readouterr()
+                assert captured.out == '' and captured.err.strip() == 'MANIFEST_INVALID'
+            else:
+                with pytest.raises(ManifestInvalid, match='^MANIFEST_INVALID$'):
+                    load_manifest(candidate) if entrypoint == 'loader' else run(session, candidate)
+            builtin_open.assert_not_called()
+            path_open.assert_not_called()
+        assert counts(session) == (0, 0)
+        with Session(engine) as cli_session:
+            assert counts(cli_session) == (0, 0)
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize('mode', ['cwd-relative', 'cwd-absolute', 'resolved-root', 'manifest-symlink'])
+def test_F_002_AC_02_manifest_location_allowed(setup_pack, monkeypatch, mode):
+    root, _, manifest, session = setup_pack
+    candidate = manifest
+    if mode.startswith('cwd-'):
+        monkeypatch.delenv('DATAPACK_ROOT')
+        monkeypatch.chdir(root)
+        if mode == 'cwd-relative':
+            candidate = Path('manifest.json')
+    elif mode == 'resolved-root':
+        alias = root / 'root-link'
+        alias.symlink_to(root, target_is_directory=True)
+        monkeypatch.setenv('DATAPACK_ROOT', str(alias))
+    else:
+        links = root / 'links'
+        links.mkdir()
+        candidate = links / 'manifest.json'
+        candidate.symlink_to(manifest)
+    report = run(session, candidate)[0]
+    assert report.status == 'ACCEPTED' and counts(session) == (1, 1)
+
+
+def test_F_002_AC_02_manifest_location_default_cwd_rejects_outside(setup_pack, monkeypatch):
+    root, _, manifest, session = setup_pack
+    allowed = root / 'cwd'
+    allowed.mkdir()
+    monkeypatch.chdir(allowed)
+    monkeypatch.delenv('DATAPACK_ROOT')
+    with pytest.raises(ManifestInvalid, match='^MANIFEST_INVALID$'):
+        run(session, manifest)
+    assert counts(session) == (0, 0)
