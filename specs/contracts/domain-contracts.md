@@ -195,6 +195,19 @@
 - 상태 변경과 같은 트랜잭션에 기록한다. 거부된 입력의 원문·값은 기록하지 않는다(F-027-AC2, F-043-AC2).
 - 현행 `audit_record.recorded_at`은 문자열 컬럼이고 `action`이 없다. 보강은 F-043이 한다.
 
+### 2.8 datapack (F-002)
+- 원천 등록·kind 스키마·한도의 기계 판독 원본은 [`policies/datapack-sources.json`](../../policies/datapack-sources.json)이다. 미등록 `source_ref`는 파일을 열지 않고 격리한다.
+- `datapack_import` 필수 필드: `id`, `tenant_id`, `pack_id`, `source_ref`, `kind`, `version`, `content_hash`(sha256, 열지 않은 파일은 null), `status`, `row_count`, `accepted_count`, `error_counts`, `errors`, `actor`, `imported_at`
+- `datapack_record` 필수 필드: `id`, `tenant_id`, `import_id`, `record_key`, `payload`(kind의 정규 키만)
+- 상태: `ACCEPTED`, `REJECTED`, `QUARANTINED`. 생성 후 바뀌지 않는다. 파일 단위 all-or-nothing이며, record는 `ACCEPTED`에만 있다.
+- 유일성:
+  - `datapack_import`: `(tenant_id, source_ref, version, content_hash)`. 같은 입력을 재전송하면 기존 결과를 반환한다.
+  - `datapack_record`: `(import_id, record_key)`
+- 같은 `(tenant_id, source_ref, version)`에 `ACCEPTED`가 있는데 content_hash가 다르면 충돌이다. 아무것도 바꾸지 않는다.
+- `errors`에는 행 번호·오류 코드·정규 열 키만 둔다. 셀 값·원본 헤더·경로 문자열은 저장하지 않는다(원칙 3).
+- `audit_record`는 `case_id`가 필수라서 import 감사에 쓰지 않는다. `datapack_import` 행이 import 감사를 맡는다. 통합은 F-043이 한다.
+- 소비: F-008이 `ACCEPTED` record를 catalog로 읽는다. record를 검색·모델에 연결하는 Feature는 `data-classification`에 분류를 추가한다.
+
 ## 3. HireConfirmedEvent 경계
 상세 필드는 [hire-confirmed-event.md](hire-confirmed-event.md)를 본다. 필드 등급·보관·삭제·목적별 allowlist는 [data-classification.md](data-classification.md)(F-027)를 본다.
 
@@ -217,7 +230,7 @@
 | 0002 | F-022 | `tenant_id`(기존 4개 테이블), `audit_record.actor_role`, `case_access` |
 | 0003 | F-028 | outbox 내구성 필드, `idempotency_key` |
 | 0004 | F-003 | `task_instance`, `onboarding_case.tasks` 이관 |
-| 0005 | F-002 | 데이터팩 적재 테이블 |
+| 0005 | F-002 | `datapack_import`, `datapack_record` |
 | 0006 | F-010 | `evidence_record`, `task_evidence_link` |
 | 0007 | F-006 | `hire_confirmation` |
 | 0008 | F-012 | `action_proposal`, `approval` |
@@ -243,3 +256,4 @@
 - 2026-11-29: F-027 Plan 승인에 따라 데이터 분류 계약(`data-classification.md`) 참조를 §3에 추가했다.
 - 2026-11-29: F-028 Plan 승인에 따라 outbox `last_error`, `mock_receipt.idempotency_key`, fencing 규칙을 추가했다. `action`→`action_type`, `case_id` 유일 제거를 반영했다.
 - 2026-11-29: F-003 Plan 승인에 따라 task 보조 필드(`review_reason`, `hold_from_status`)와 사람·시스템 전이 구분을 추가했다. 0004에서 `onboarding_case.tasks` JSON을 `task_instance`로 옮기고 컬럼을 제거한다. `audit_record`에 선택 필드 `from_status`·`to_status`·`policy_version`·`target_type`·`target_id`를 추가한다.
+- 2026-11-30: F-002 Plan 승인에 따라 §2.8 datapack 계약(`datapack_import`·`datapack_record`, 상태·유일성·충돌 규칙)을 추가했다. 0005 내용을 구체화했다.
