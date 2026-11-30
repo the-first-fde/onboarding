@@ -1,6 +1,6 @@
 import os
-from datetime import datetime, timezone
-from sqlalchemy import JSON, String, ForeignKey, UniqueConstraint, DateTime, Integer, Index, create_engine
+from datetime import date, datetime, timezone
+from sqlalchemy import JSON, String, ForeignKey, UniqueConstraint, DateTime, Date, Integer, Index, create_engine
 from sqlalchemy.exc import ArgumentError
 from .settings import ConfigError, require_database_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
@@ -22,7 +22,21 @@ class OnboardingCase(Base):
     candidate_id: Mapped[str] = mapped_column(String(80), unique=True)
     employee_id: Mapped[str] = mapped_column(String(80), unique=True)
     event_id: Mapped[str] = mapped_column(ForeignKey("handoff_event.id"), unique=True)
-    tasks: Mapped[list] = mapped_column(JSON)
+
+class TaskInstance(Base):
+    __tablename__ = "task_instance"
+    __table_args__ = (UniqueConstraint("case_id", "template_id", "policy_version"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(80))
+    case_id: Mapped[str] = mapped_column(ForeignKey("onboarding_case.id"))
+    template_id: Mapped[str] = mapped_column(String(80))
+    policy_version: Mapped[str] = mapped_column(String(80))
+    status: Mapped[str] = mapped_column(String(20))
+    due_on: Mapped[date | None] = mapped_column(Date)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    review_reason: Mapped[str | None] = mapped_column(String(40))
+    hold_from_status: Mapped[str | None] = mapped_column(String(20))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 class Outbox(Base):
     __tablename__ = "outbox"
@@ -54,6 +68,11 @@ class AuditRecord(Base):
     actor: Mapped[str] = mapped_column(String(80))
     actor_role: Mapped[str] = mapped_column(String(20))
     payload_hash: Mapped[str] = mapped_column(String(64))
+    from_status: Mapped[str | None] = mapped_column(String(20))
+    to_status: Mapped[str | None] = mapped_column(String(20))
+    policy_version: Mapped[str | None] = mapped_column(String(80))
+    target_type: Mapped[str | None] = mapped_column(String(40))
+    target_id: Mapped[str | None] = mapped_column(String(36))
     recorded_at: Mapped[str] = mapped_column(String(40), default=lambda: datetime.now(timezone.utc).isoformat())
 
 class CaseAccess(Base):

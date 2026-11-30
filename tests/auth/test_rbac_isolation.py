@@ -124,7 +124,7 @@ def test_F_022_AC_01_migration_backfill_and_roundtrip(tmp_path):
         conn.execute("INSERT INTO onboarding_case VALUES ('c', 'candidate', 'employee', 'e', '[]')")
         conn.execute("INSERT INTO outbox VALUES ('o', 'c', 'action', 'pending')")
         conn.execute("INSERT INTO audit_record VALUES ('a', 'c', 'actor', 'hash', 'time')")
-    migrate('upgrade', 'head')
+    migrate('upgrade', '0002')
     with sqlite3.connect(db) as conn:
         for table in ('handoff_event', 'onboarding_case', 'outbox', 'audit_record'):
             assert conn.execute(f'SELECT tenant_id FROM {table}').fetchone() == ('tenant-demo',)

@@ -1,17 +1,26 @@
 import os
 import logging
+from datetime import datetime, timezone
+from pydantic import BaseModel, ConfigDict
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from .contracts import HireConfirmedEvent
-from .persistence import database, Base, OnboardingCase
+from .persistence import database, Base, OnboardingCase, TaskInstance
 from .service import confirm, view, Conflict, scoped_cases
 from .auth import load_principals, require_role, Role, Principal
 from .worker import tick
 from . import data_policy
 from .settings import ConfigError
+from .tasks import TaskStatus, ReviewReason, Actor, transition, task_view, TaskNotFound, TransitionConflict, TransitionRejected
+
+class TaskTransitionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    from_status: TaskStatus
+    to_status: TaskStatus
+    reason: ReviewReason | None = None
 
 logger = logging.getLogger("hr_ops")
 
@@ -74,6 +83,21 @@ def create_app(url: str | None = None) -> FastAPI:
             if not c:
                 raise HTTPException(404, "case not found")
             return data_policy.project(policy, view(session, c), "api_case_view")
+
+    @app.post("/api/cases/{case_id}/tasks/{task_id}/transitions")
+    def task_transition(case_id: str, task_id: str, request: TaskTransitionRequest, principal: Principal = Depends(require_role(Role.HR))):
+        try:
+            with factory.begin() as session:
+                case = session.scalar(scoped_cases(principal).where(OnboardingCase.id == case_id))
+                task = session.scalar(select(TaskInstance).where(TaskInstance.tenant_id == principal.tenant_id, TaskInstance.case_id == case_id, TaskInstance.id == task_id))
+                if not case or not task:
+                    raise HTTPException(404, "task not found")
+                result = transition(session, tenant_id=principal.tenant_id, task_id=task_id, from_status=request.from_status, to_status=request.to_status, actor=Actor(principal.subject_id, principal.role), now=datetime.now(timezone.utc), reason=request.reason)
+                return data_policy.project(policy, task_view(result), "api_task_view")
+        except TaskNotFound:
+            raise HTTPException(404, "task not found")
+        except (TransitionConflict, TransitionRejected):
+            raise HTTPException(409, "task transition conflict")
 
     @app.post("/api/mock-worker/tick")
     def run_worker(principal: Principal = Depends(require_role(Role.HR))):

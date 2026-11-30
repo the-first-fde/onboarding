@@ -32,7 +32,7 @@ def test_F_028_AC_02_postgres_skip_locked():
         with factory.begin() as session:
             session.add(HandoffEvent(id='e', tenant_id='synthetic', payload_hash='hash', payload={}))
             session.flush()
-            session.add(OnboardingCase(id='c', tenant_id='synthetic', candidate_id='candidate', employee_id='employee', event_id='e', tasks=[]))
+            session.add(OnboardingCase(id='c', tenant_id='synthetic', candidate_id='candidate', employee_id='employee', event_id='e'))
             session.flush()
             session.add(Outbox(id='o', tenant_id='synthetic', case_id='c', action_type='mock', idempotency_key='c:mock', created_at=now))
         with factory.begin() as session:
